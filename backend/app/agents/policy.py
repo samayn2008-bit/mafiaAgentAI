@@ -1,0 +1,175 @@
+"""Deterministic strategic planner (Person 1).
+
+Decides WHAT to do (action type is dictated by the orchestrator's allowed_actions;
+the planner chooses the target, speech act, tone and length). All
+personality -> behaviour mapping lives here, driven by `PolicyParams`, so trait
+effects are testable without an LLM. Randomness is seeded per
+(agent, round, phase, step) so runs are reproducible. Targets are always drawn from
+`observation.eligible_target_ids`.
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+from app.agents.beliefs import BeliefState
+from app.agents.memory import AgentMemory
+from app.agents.personality import Personality, clamp
+from app.schemas.agent import AgentObservation
+
+SPEECH_KINDS = ("accuse", "counter_accuse", "defend_self", "deflect", "defend_ally", "call_out",
+                "reveal", "fake_claim", "question", "opinion")
+
+
+@dataclass
+class Directive:
+    action_type: str   # speak | vote | investigate | night_action
+    kind: str          # speech act or "vote" / "investigate" / "kill"
+    target_id: str | None = None
+    emotion: str = "neutral"
+    intensity: float = 0.5
+    max_words: int = 40
+    reason: str = ""   # short structured intent summary (shown in the inspector)
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def plan(obs: AgentObservation, memory: AgentMemory, beliefs: BeliefState, personality: Personality,
+         allies: set[str], seed: int | str = 0) -> Directive:
+    if not obs.allowed_actions:
+        raise ValueError("observation has no allowed actions")
+    rng = random.Random(f"{seed}|{obs.agent_id}|{obs.round_number}|{obs.phase}|{len(memory.own_actions)}")
+    eligible = [t for t in obs.eligible_target_ids if t != obs.agent_id]
+    if not eligible:
+        raise ValueError("observation has no eligible targets")
+    ctx = _Ctx(obs, memory, beliefs, personality, rng, str(obs.own_role), allies, eligible)
+    action = obs.allowed_actions[0]
+    if action == "vote":
+        return ctx.vote()
+    if action == "investigate":
+        return ctx.investigate()
+    if action == "night_action":
+        return ctx.night_action()
+    if action == "speak":
+        return ctx.speak()
+    raise ValueError(f"unsupported action type {action!r}")
+
+
+class _Ctx:
+    def __init__(self, obs, memory, beliefs, personality, rng, role, allies, eligible):
+        self.obs, self.mem, self.b, self.pers, self.rng = obs, memory, beliefs, personality, rng
+        self.pp, self.me, self.role, self.allies = personality.policy(), obs.agent_id, role, allies
+        self.eligible = eligible
+        # Non-teammates are preferred targets for accusations/votes; fall back if nothing else is legal.
+        self.targets = [t for t in eligible if t not in allies] or eligible
+
+    def noisy(self, ids, noise: float) -> list[str]:
+        return sorted(ids, key=lambda t: -(self.b.get(t) + self.rng.gauss(0, noise)))
+
+    # ---------- non-speech actions ----------
+    def vote(self) -> Directive:
+        pp, rnd = self.pp, self.obs.round_number
+        leader = self.mem.current_vote_leader(rnd, exclude=self.allies | {self.me})
+
+        def score(t: str) -> float:
+            s = self.b.get(t)
+            s += 0.15 * pp.recency_bias * self.mem.recent_accusation_count(t, rnd)
+            s -= 0.6 * pp.loyalty_weight * max(0.0, self.b.bond(t))
+            if self.role == "mafia" and t == leader:
+                s += pp.bandwagon
+            return s + self.rng.gauss(0, pp.vote_noise)
+
+        best = max(self.targets, key=score)
+        return Directive("vote", "vote", best, "neutral", 0.5,
+                         reason=f"voting for most suspicious: suspicion {self.b.get(best):.2f}, bond {self.b.bond(best):+.2f}")
+
+    def investigate(self) -> Directive:
+        fresh = [t for t in self.eligible if t not in self.mem.investigations] or self.eligible
+        best = self.noisy(fresh, 0.03)[0]
+        return Directive("investigate", "investigate", best, "calm", 0.4,
+                         reason=f"checking the most suspicious unchecked player (suspicion {self.b.get(best):.2f})")
+
+    def night_action(self) -> Directive:
+        if self.role != "mafia":
+            raise ValueError(f"role {self.role!r} has no night action")
+        best = self.noisy(self.targets, 0.03)[0]
+        return Directive("night_action", "kill", best, "calm", 0.4,
+                         reason=f"eliminating the biggest threat (threat estimate {self.b.get(best):.2f})")
+
+    # ---------- speech ----------
+    def _style(self, kind: str) -> tuple[str, float]:
+        t = self.pers.personality
+        base = {
+            "accuse": ("angry" if t.aggressiveness > 0.6 else "suspicious", 0.30 + 0.45 * t.aggressiveness + 0.15 * t.impulsiveness),
+            "counter_accuse": ("angry", 0.45 + 0.40 * t.aggressiveness),
+            "defend_self": ("angry" if t.aggressiveness > 0.7 else "defensive", 0.35 + 0.35 * t.aggressiveness),
+            "deflect": ("confident" if t.deceptiveness > 0.6 else "nervous", 0.30 + 0.30 * t.deceptiveness),
+            "defend_ally": ("calm", 0.25 + 0.30 * t.loyalty),
+            "call_out": ("suspicious", 0.40 + 0.30 * t.analytical),
+            "reveal": ("confident", 0.55 + 0.30 * t.confidence),
+            "fake_claim": ("confident", 0.55 + 0.30 * t.confidence),
+            "question": ("curious", 0.25 + 0.20 * t.aggressiveness),
+            "opinion": ("amused" if t.talkativeness > 0.8 and t.aggressiveness < 0.8 else "neutral", 0.25 + 0.20 * t.talkativeness),
+        }
+        emotion, intensity = base.get(kind, ("neutral", 0.4))
+        return emotion, round(clamp(intensity + 0.1 * (t.confidence - 0.5)), 2)
+
+    def d(self, kind: str, target: str | None, reason: str, **extra) -> Directive:
+        emotion, intensity = self._style(kind)
+        # Claims and call-outs must stay intact however terse the persona is.
+        words = max(self.pp.max_words, 28) if kind in ("reveal", "fake_claim", "call_out") else self.pp.max_words
+        return Directive("speak", kind, target, emotion, intensity, words, reason, extra)
+
+    def speak(self) -> Directive:
+        pp, pers, mem, b, rng = self.pp, self.pers, self.mem, self.b, self.rng
+        t = pers.personality
+        unanswered = [a for a in mem.unanswered_accusations_against(self.me) if a.actor in self.eligible]
+        provoked = bool(unanswered)
+
+        # 1. Detective reveals proof of a mafia player.
+        if self.role == "detective":
+            found = [x for x, is_m in mem.investigations.items()
+                     if is_m and x in self.eligible and x not in mem.revealed_investigations]
+            if found and (provoked or self.obs.round_number >= 2 or rng.random() < pp.reveal_eagerness):
+                return self.d("reveal", found[0], "I have proof they are mafia; the town must act on it")
+
+        # 2. Pressured mafia may bluff a detective claim.
+        if (self.role == "mafia" and provoked and not any(r == "detective" for cl in mem.claims.values() for _, r in cl)
+                and rng.random() < pp.fake_claim_prob):
+            victim = self.noisy(self.targets, 0.03)[0]
+            return self.d("fake_claim", victim, "under pressure: bluff a detective claim to redirect suspicion")
+
+        # 3. Analytical agents call out contradictions.
+        pend = [c for c in mem.pending_contradictions(self.eligible) if c.actor not in self.allies]
+        if pend and (t.analytical >= pp.callout_threshold or rng.random() < 0.25 * t.aggressiveness):
+            c = pend[-1]
+            return self.d("call_out", c.actor, c.data.get("reason", "contradiction"), contradiction=c.data.get("reason"))
+
+        # 4. Answer accusations.
+        if unanswered:
+            accuser = unanswered[-1].actor
+            if rng.random() < pp.counter_accuse_prob:
+                return self.d("counter_accuse", accuser, f"{mem.name(accuser)} accused me; attacking back")
+            kind = "deflect" if self.role == "mafia" else "defend_self"
+            return self.d(kind, accuser, f"{mem.name(accuser)} accused me; answering the charge")
+
+        # 5. Defend teammates (mafia) or bonded players under pressure.
+        pool = self.allies if self.role == "mafia" else {a for a in self.eligible if b.bond(a) > 0.3}
+        need = 2 if self.role == "mafia" else 1
+        threatened = [a for a in pool if a in self.eligible and mem.recent_accusation_count(a, self.obs.round_number) >= need]
+        if threatened and rng.random() < pp.defend_ally_prob:
+            return self.d("defend_ally", threatened[0], "a trusted player is under attack")
+
+        # 6. Accuse once suspicion crosses my personal threshold.
+        top = self.noisy(self.targets, 0.03)[0]
+        s = b.get(top)
+        if s >= pp.accuse_threshold or (s >= 0.45 and rng.random() < 0.2 * t.aggressiveness):
+            return self.d("accuse", top, f"suspicion {s:.2f} reached my threshold {pp.accuse_threshold:.2f}")
+
+        # 7. Otherwise probe or share a general read.
+        if t.analytical >= 0.5:
+            return self.d("question", top, f"gathering evidence on {mem.name(top)} (suspicion {s:.2f})")
+        return self.d("opinion", top if rng.random() < 0.5 else None, "sharing a general impression")
