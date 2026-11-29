@@ -1,3 +1,6 @@
+### Defines what an agent recieves (AgentObservation) and what it can propose
+### -typed actions like speaking, voting, investigation, or a Mafia night action
+
 from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from app.schemas.game import Phase, Role
