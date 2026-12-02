@@ -4,8 +4,9 @@
 validate it. Providers:
   - `MockLLMClient`: offline and deterministic, obeys the strategic directive (tests, demos, CI).
   - `AnthropicClient`: hosted model via the `anthropic` SDK (imported lazily, so it is optional).
+  - `GeminiClient`: Google Gemini via the `google-genai` SDK (imported lazily, so it is optional).
 Configured from the variables documented in backend/.env.example:
-MODEL_PROVIDER ("mock" | "anthropic"; empty = mock), MODEL_API_KEY, MODEL_NAME.
+MODEL_PROVIDER ("mock" | "anthropic" | "gemini"; empty = mock), MODEL_API_KEY, MODEL_NAME.
 Usage (calls, tokens, latency, failures) is tracked on `client.usage`.
 """
 from __future__ import annotations
@@ -20,6 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 DEFAULT_MODEL = "claude-haiku-5-5"
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"  # override with MODEL_NAME
 
 
 class LLMError(RuntimeError):
@@ -128,10 +130,55 @@ class AnthropicClient:
         raise LLMError(f"model call failed after {self.retries + 1} attempts: {last!r}")
 
 
+class GeminiClient:
+    """Google Gemini via the `google-genai` SDK (imported lazily, so it is optional)."""
+
+    def __init__(self, model: str | None = None, api_key: str | None = None, timeout: float = 30.0,
+                 retries: int = 2, max_tokens: int = 400):
+        try:
+            from google import genai
+            from google.genai import types
+        except ImportError as exc:
+            raise LLMError("The 'google-genai' package is required for MODEL_PROVIDER=gemini (pip install google-genai)") from exc
+        key = api_key or os.getenv("MODEL_API_KEY")
+        if not key:
+            raise LLMError("MODEL_API_KEY is not set")
+        self.model = model or os.getenv("MODEL_NAME") or DEFAULT_GEMINI_MODEL
+        self.timeout, self.retries, self.max_tokens = timeout, retries, max_tokens
+        self._types = types
+        self._client = genai.Client(api_key=key)
+        self.usage = LLMUsage()
+
+    async def generate(self, system: str, user: str, *, context: dict[str, Any] | None = None) -> str:
+        last: Exception | None = None
+        for attempt in range(self.retries + 1):
+            t0 = time.monotonic()
+            self.usage.calls += 1
+            try:
+                cfg = self._types.GenerateContentConfig(system_instruction=system, max_output_tokens=self.max_tokens)
+                resp = await asyncio.wait_for(
+                    self._client.aio.models.generate_content(model=self.model, contents=user, config=cfg),
+                    timeout=self.timeout)
+                self.usage.total_latency_s += time.monotonic() - t0
+                meta = getattr(resp, "usage_metadata", None)
+                self.usage.input_tokens += getattr(meta, "prompt_token_count", 0) or 0
+                self.usage.output_tokens += getattr(meta, "candidates_token_count", 0) or 0
+                return resp.text or ""
+            except Exception as exc:  # transport / rate limit / timeout
+                self.usage.failures += 1
+                self.usage.total_latency_s += time.monotonic() - t0
+                last = exc
+                if attempt < self.retries:
+                    await asyncio.sleep(min(0.5 * 2 ** attempt, 4.0))
+        raise LLMError(f"model call failed after {self.retries + 1} attempts: {last!r}")
+
+
 def make_llm_client(provider: str | None = None) -> LLMClient:
     provider = (provider if provider is not None else os.getenv("MODEL_PROVIDER", "")).strip().lower() or "mock"
     if provider == "mock":
         return MockLLMClient()
     if provider == "anthropic":
         return AnthropicClient()
-    raise ValueError(f"unknown MODEL_PROVIDER {provider!r} (expected 'mock' or 'anthropic')")
+    if provider == "gemini":
+        return GeminiClient()
+    raise ValueError(f"unknown MODEL_PROVIDER {provider!r} (expected 'mock', 'anthropic' or 'gemini')")

@@ -9,13 +9,14 @@ shifts behaviour is measured empirically by `personality_probe.py` and the tests
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
 TRAITS = ("talkativeness", "impulsiveness", "aggressiveness", "analytical", "trust", "confidence", "loyalty", "deceptiveness")
-DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "personalities.json"
+DATA_PATH = Path(os.getenv("PERSONALITIES_PATH") or Path(__file__).resolve().parents[2] / "data" / "personalities.json")
 
 
 def clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:

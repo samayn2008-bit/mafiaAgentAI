@@ -67,6 +67,8 @@ def test_provider_selection(monkeypatch):
     monkeypatch.delenv("MODEL_API_KEY", raising=False)
     with pytest.raises(LLMError):
         make_llm_client("anthropic")
+    with pytest.raises(LLMError):  # missing SDK or missing key; either way a clear LLMError
+        make_llm_client("gemini")
 
 
 # --------------------------------------------------------------- decisions

@@ -41,8 +41,10 @@ def _obs(phase, events, action):
 
 
 async def _sweep(trait: str, value: float, seeds: int = 40) -> dict[str, float]:
-    base = get_personality("the_skeptic").with_traits(**{trait: value})
-    others = [p for p in load_personalities() if p.persona_id != "the_skeptic"][:4]
+    pool = load_personalities()
+    base_p = next((p for p in pool if p.persona_id == "the_skeptic"), pool[0])  # any persona works as the probe subject
+    base = base_p.with_traits(**{trait: value})
+    others = [p for p in pool if p.persona_id != base_p.persona_id][:4]
     cold = attacked = words = speeches = out_vote = 0
     for s in range(seeds):
         def fresh():
