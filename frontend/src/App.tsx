@@ -1,6 +1,9 @@
+import { lazy, Suspense, useState } from 'react';
+import WelcomeScreen from './components/WelcomeScreen';
+import "./style.css";
+const GamePreview = lazy(() => import('./GamePreview'));
 export default function App() {
-  return <main style={{maxWidth:800, margin:"80px auto",fontFamily:"system-ui",padding:24}}>
-    <h1>AI Mafia</h1><p>Architecture scaffold</p>
-    <p>The backend mock runner is the first working slice. The 3D scene, replay player, and Inspector are planned.</p>
-  </main>;
+  const [started, setStarted] = useState(false);
+  if (!started) return <WelcomeScreen onStart={() => { setStarted(true); window.scrollTo(0, 0); }} />;
+  return <Suspense fallback={<div className="welcome-loading" role="status">Entering the table…</div>}><GamePreview onBack={() => { setStarted(false); window.scrollTo(0, 0); }} /></Suspense>;
 }

@@ -1,3 +1,5 @@
+### Checks which actions and targets are allowed for an agent in the current phase
+
 from app.schemas.agent import AgentAction
 from app.schemas.game import GameState, Phase, Role
 def allowed_actions(state: GameState, agent_id: str) -> list[str]:

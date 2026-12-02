@@ -1,3 +1,7 @@
 # Frontend plan
 Desktop spectator scene: circular table, original characters, readable captions, phase HUD and voting panel. Separate authorized Inspector for beliefs/memory and truth. Events drive presentation; frontend never resolves game rules.
-Current implementation is a status shell with component placeholders. Build fixture-driven replay before live networking; 3D, audio and camera behavior are not implemented.
+Implemented: responsive 3D circular table with eight original procedural characters, chairs, cards, warm table lighting, night lighting, animated speaking highlight, table/speaker camera modes, selectable roster and captions. Local mock dialogue advances every 6.5 seconds with pause and next controls. Day/night/mock vote controls change presentation only. The roster stacks below the scene on narrow screens. No backend, private roles, actual votes, TTS, full recorded-event replay or Inspector is connected. Scene composition, table and character components are implemented; other named component files remain placeholders.
+
+Run `cd frontend && npm run dev`, then open the printed local URL. WebGL is required for the scene; an error fallback keeps the rest of the interface accessible. `npm run build` passes; browser visual verification was unavailable in the implementation session.
+
+Welcome screen: the initial route now displays a black cinematic landing page with a generated photorealistic image of five AI skeletons above a waterfall. Start Game opens the existing mock table preview; it does not create a backend game. The 3D preview is lazy-loaded after starting.

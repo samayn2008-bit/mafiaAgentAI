@@ -1,3 +1,5 @@
+### Defines GameEvent (sequenceID and visibility - public, private, or inspector)
+
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.schemas.game import Phase

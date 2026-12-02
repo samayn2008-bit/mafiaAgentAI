@@ -1,3 +1,5 @@
+### Defines roles/phases/players
+
 from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field
 class Role(StrEnum):

@@ -1,3 +1,5 @@
+### Checks whether Mafia won or the town
+
 from app.schemas.game import GameState, Role
 def winner(state: GameState) -> str | None:
     living = [p for p in state.players if p.alive]

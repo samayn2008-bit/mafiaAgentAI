@@ -1,3 +1,5 @@
+### Runs game phases and asks the appropriate agents to act
+
 import asyncio
 from collections import Counter
 from pydantic import TypeAdapter

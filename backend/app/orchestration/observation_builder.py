@@ -1,3 +1,5 @@
+### Creates an observation for one specific agent rather than handing it full game state
+
 from app.schemas.agent import AgentObservation
 from app.schemas.game import GameState, Role
 from app.orchestration.communication import visible_events
