@@ -18,7 +18,7 @@ cd frontend
 npm install
 npm run dev
 ```
-`npm run build` checks TypeScript and builds the status shell. Named components are placeholders; no 3D or live game UI is implemented yet.
+`npm run build` checks TypeScript and builds the frontend. Open the local URL printed by Vite (usually http://localhost:5173) to explore the responsive 3D eight-seat table. Select a character, pause/advance mock dialogue, switch camera modes, or try Day, Night and Mock vote. No backend or API key is required. Dialogue and votes are demonstrations; live agents, Inspector and recorded backend replay integration remain pending.
 
 ## Working together
 Review the proposed contracts together before integration. Use separate feature branches and peer-reviewed PRs. Keep keys in backend/.env (ignored); .env.example documents optional provider fields. No provider is integrated yet. Never commit restricted game logs. See AGENTS.md for operational boundaries.

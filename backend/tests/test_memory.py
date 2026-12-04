@@ -26,7 +26,8 @@ def test_roster_resolves_names_ids_and_does_not_confuse_player_1_with_player_10(
 def test_classification_matches_every_template_kind():
     expected = {"accuse": "accusation", "counter_accuse": "accusation", "defend_self": "self_defense",
                 "deflect": "self_defense", "defend_ally": "defense", "call_out": "accusation",
-                "reveal": "accusation", "fake_claim": "accusation", "question": "neutral", "opinion": "neutral"}
+                "reveal": "accusation", "fake_claim": "accusation", "question": "neutral", "opinion": "neutral",
+                "mafia_plan": "neutral"}
     for kind, want in expected.items():
         for tpl in CORE[kind]:
             text = tpl.format(t="The Observer", contradiction="X claimed doctor earlier but now claims detective")
