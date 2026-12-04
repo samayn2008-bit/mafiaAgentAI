@@ -66,7 +66,7 @@ class DecisionEngine:
         if d.kind == "reveal" and d.target_id:
             self.memory.revealed_investigations.add(d.target_id)
         self.beliefs.apply_proposed(proposals, MAX_MODEL_BELIEF_STEP, obs.round_number, self.memory.max_event_id)
-        self.memory.record_own_action(obs.round_number, d.action_type, d.target_id, message)
+        self.memory.record_own_action(obs.round_number, d.action_type, d.target_id, message, obs.channel)
         self.last_intent = intent
         return self._build_action(obs, d, message, emotion)
 
@@ -82,7 +82,7 @@ class DecisionEngine:
 
     async def _verbalise(self, obs: AgentObservation, d: Directive):
         nm = self.memory.name
-        system = build_system_prompt(self.personality, str(obs.own_role), [nm(a) for a in sorted(self.perceiver.allies)])
+        system = build_system_prompt(self.personality, str(obs.own_role), [nm(a) for a in sorted(self.perceiver.allies)], obs.channel)
         deadline = time.monotonic() + self.time_budget
         feedback = ""
         for attempt in range(self.max_attempts):
@@ -120,6 +120,8 @@ class DecisionEngine:
 
     @staticmethod
     def _violation(msg: str, d: Directive, obs: AgentObservation) -> str | None:
+        if obs.channel == "mafia":
+            return None
         if str(obs.own_role) == "mafia" and _MAFIA_LEAKS.search(msg):
             return "revealed secret mafia information in public"
         m = _ROLE_CLAIM.search(msg)

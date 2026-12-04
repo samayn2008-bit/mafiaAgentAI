@@ -34,5 +34,6 @@ class AgentObservation(Contract):
     alive_player_ids: list[str]
     allowed_actions: list[str]
     eligible_target_ids: list[str]
+    channel: Literal["public", "mafia"] = "public"
     public_events: list[dict] = Field(default_factory=list)
     private_messages: list[dict] = Field(default_factory=list)

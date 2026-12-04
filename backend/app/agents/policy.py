@@ -54,6 +54,8 @@ def plan(obs: AgentObservation, memory: AgentMemory, beliefs: BeliefState, perso
     if action == "night_action":
         return ctx.night_action()
     if action == "speak":
+        if obs.channel == "mafia":
+            return ctx.mafia_plan()
         return ctx.speak()
     raise ValueError(f"unsupported action type {action!r}")
 
@@ -95,9 +97,23 @@ class _Ctx:
     def night_action(self) -> Directive:
         if self.role != "mafia":
             raise ValueError(f"role {self.role!r} has no night action")
-        best = self.noisy(self.targets, 0.03)[0]
+        best = self.mafia_target()
         return Directive("night_action", "kill", best, "calm", 0.4,
                          reason=f"eliminating the biggest threat (threat estimate {self.b.get(best):.2f})")
+
+    def mafia_target(self) -> str:
+        """Combine personal threat estimates with this round's teammates' proposals."""
+        proposals = self.mem.mafia_proposals.get(self.obs.round_number, {})
+        def score(target):
+            support = sum(t == target for actor, t in proposals.items() if actor in self.allies)
+            return self.b.get(target) + 0.30 * self.pers.personality.loyalty * support + self.rng.gauss(0, 0.03)
+        return max(self.targets, key=score)
+
+    def mafia_plan(self) -> Directive:
+        if self.role != "mafia":
+            raise ValueError("Only Mafia can plan in the private channel")
+        return Directive("speak", "mafia_plan", self.mafia_target(), "calm", 0.4,
+                         max(28, self.pp.max_words), "propose a threat to eliminate and consider teammates' suggestions")
 
     # ---------- speech ----------
     def _style(self, kind: str) -> tuple[str, float]:

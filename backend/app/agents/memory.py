@@ -144,6 +144,7 @@ class AgentMemory:
         self.investigations: dict[str, bool] = {}
         self.revealed_investigations: set[str] = set()
         self.own_actions: list[dict[str, Any]] = []
+        self.mafia_proposals: dict[int, dict[str, str]] = {}
 
         self._seen_events: set[tuple[str, int]] = set()
         self._seen_private: set[str] = set()
@@ -267,7 +268,15 @@ class AgentMemory:
         if key in self._seen_private:
             return []
         self._seen_private.add(key)
-        eid = self.max_event_id
+        eid = int(msg.get("event_id", self.max_event_id))
+        round_ = int(msg.get("round_number", round_))
+        if msg.get("type") == "MAFIA_SPEECH":
+            actor, target = msg.get("agent_id"), msg.get("target_agent_id")
+            if actor and target:
+                self.mafia_proposals.setdefault(round_, {})[actor] = target
+                self._remember(MemoryItem(eid, round_, "mafia_discussion", "mafia_plan",
+                    f'Private Mafia plan from {self.name(actor)}: {msg.get("text", "")}', 0.7, (actor, target)))
+            return []
         if "is_mafia" in msg and msg.get("target_agent_id"):
             t, is_m = msg["target_agent_id"], bool(msg["is_mafia"])
             self.investigations[t] = is_m
@@ -281,11 +290,13 @@ class AgentMemory:
         self._remember(MemoryItem(eid, round_, "private", "private", f"Private info: {msg}", 0.6))
         return []
 
-    def record_own_action(self, round_: int, action_type: str, target: str | None, message: str | None) -> None:
+    def record_own_action(self, round_: int, action_type: str, target: str | None, message: str | None,
+                          channel: str = "public") -> None:
         self.own_actions.append({"round": round_, "action_type": action_type, "target": target, "message": message})
         self.answered_up_to = self.max_event_id
         if message:
-            self._remember(MemoryItem(self.max_event_id, round_, "own", "own_speech", f'I said: "{message}"', 0.5))
+            kind = "mafia_plan" if channel == "mafia" else "own_speech"
+            self._remember(MemoryItem(self.max_event_id, round_, "own", kind, f'I said: "{message}"', 0.5))
 
     # -------------------------------------------------------------- queries
     def unanswered_accusations_against(self, agent_id: str) -> list[Interaction]:
@@ -308,10 +319,11 @@ class AgentMemory:
         alive = set(alive)
         return [c for c in self.contradictions if c.actor in alive and c.event_id > self.answered_up_to]
 
-    def relevant(self, about: Iterable[str] = (), k: int = 8) -> list[MemoryItem]:
+    def relevant(self, about: Iterable[str] = (), k: int = 8, exclude_kinds: Iterable[str] = ()) -> list[MemoryItem]:
         """Top-k memories by importance + mention of `about` + recency, returned chronologically."""
         about = set(about)
         pool = self.episodes + [m for m in self.short_term if m not in self.episodes]
+        pool = [m for m in pool if m.kind not in exclude_kinds]
         if not pool:
             return []
         hi = max(m.event_id for m in pool) or 1
@@ -321,8 +333,8 @@ class AgentMemory:
 
         return sorted(sorted(pool, key=score, reverse=True)[:k], key=lambda m: m.event_id)
 
-    def prompt_block(self, about: Iterable[str] = (), k: int = 8) -> str:
-        lines = [f"- (round {m.round}) {m.text}" for m in self.relevant(about, k)]
+    def prompt_block(self, about: Iterable[str] = (), k: int = 8, exclude_kinds: Iterable[str] = ()) -> str:
+        lines = [f"- (round {m.round}) {m.text}" for m in self.relevant(about, k, exclude_kinds)]
         parts = []
         if self.summaries:
             parts.append("Earlier rounds (summary):\n" + "\n".join(f"- {s}" for s in self.summaries))

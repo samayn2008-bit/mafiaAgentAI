@@ -1,1 +1,1 @@
-### Reserved files for speak, vote, investigation, and role-action handling
+"""Rule handlers used by the orchestrator; every handler revalidates its action."""

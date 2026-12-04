@@ -8,6 +8,7 @@ class Role(StrEnum):
     CITIZEN = "citizen"
 class Phase(StrEnum):
     SETUP = "setup"
+    MAFIA_DISCUSSION = "mafia_discussion"
     NIGHT = "night"
     DAWN = "dawn_announcement"
     DISCUSSION = "day_discussion"
@@ -35,4 +36,13 @@ class GameConfig(BaseModel):
     tie_rule: str = "lowest_agent_id"
     reveal_role_on_elimination: bool = False
     discussion_turns_per_player: int = Field(default=1, ge=1, le=5)
+    mafia_discussion_turns_per_player: int = Field(default=1, ge=0, le=3)
     night_action_order: list[str] = Field(default_factory=lambda: ["investigate", "mafia_kill"])
+
+    @classmethod
+    def for_players(cls, players: int = 8, **overrides) -> "GameConfig":
+        if players not in (5, 8):
+            raise ValueError("Supported player counts: 5 or 8")
+        mafia = 1 if players == 5 else 2
+        return cls(roles=[Role.MAFIA] * mafia + [Role.DETECTIVE]
+                   + [Role.CITIZEN] * (players - mafia - 1), **overrides)

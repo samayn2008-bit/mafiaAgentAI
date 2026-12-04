@@ -24,6 +24,7 @@ ROLE_GOALS = {
 }
 
 TASKS = {
+    "mafia_plan": "Privately propose eliminating {t} tonight. Explain using known public behavior and discuss teammates' suggestions.",
     "accuse": "Publicly accuse {t}, giving a concrete reason from what has happened.",
     "counter_accuse": "{t} accused you. Push back hard and turn suspicion toward them.",
     "defend_self": "{t} accused you. Defend yourself calmly with reasons.",
@@ -37,8 +38,12 @@ TASKS = {
 }
 
 
-def build_system_prompt(personality: Personality, role: str, ally_names: list[str]) -> str:
+def build_system_prompt(personality: Personality, role: str, ally_names: list[str], channel: str = "public") -> str:
     team = f"\nYour secret mafia teammates: {', '.join(ally_names)}." if ally_names else ""
+    channel_rules = ("This is PRIVATE MAFIA PLANNING, heard only by living Mafia teammates. "
+                     "Discuss your shared strategy openly. Your proposed target is fixed by your plan."
+                     if channel == "mafia" else
+                     "This is PUBLIC speech. Do not quote private Mafia messages or reveal team plans or teammates.")
     return f"""You are {personality.display_name}, a character in a game of Mafia against other AI characters.
 Stay in character at all times.
 Background: {personality.bio}
@@ -49,6 +54,7 @@ Game rules in brief: at night the mafia kill someone and the detective investiga
 discusses and then votes to eliminate one player. Town wins when all mafia are gone; mafia win when they equal the town.
 
 {ROLE_GOALS.get(role, ROLE_GOALS['citizen'])}{team}
+{channel_rules}
 
 How you behave:
 {personality.behavior_rules()}
@@ -68,14 +74,16 @@ def build_user_prompt(obs: AgentObservation, memory: AgentMemory, beliefs: Belie
     task = TASKS.get(directive.kind, TASKS["opinion"]).format(
         t=tname, contradiction=directive.extra.get("contradiction") or "their statements conflict",
         hint=f", perhaps about {tname}" if directive.target_id else "")
-    recent = "\n".join(f"- {m.text}" for m in memory.short_term if m.kind != "narration") or "- (nothing yet)"
+    excluded = {"mafia_plan", "private", "team"} if obs.channel == "public" else set()
+    recent = "\n".join(f"- {m.text}" for m in memory.short_term
+                       if m.kind not in excluded | {"narration"}) or "- (nothing yet)"
     prompt = f"""Round {obs.round_number}. You are {nm(obs.agent_id)}.
 Players still alive: {', '.join(nm(a) for a in obs.alive_player_ids)}
 
 Recent conversation:
 {recent}
 
-{memory.prompt_block(about=[directive.target_id] if directive.target_id else others, k=8)}
+{memory.prompt_block(about=[directive.target_id] if directive.target_id else others, k=8, exclude_kinds=excluded)}
 
 Your current suspicion of each player (0 = trusted, 1 = surely mafia):
 {beliefs.table(others, memory.roster.names)}
