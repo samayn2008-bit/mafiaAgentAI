@@ -1,6 +1,6 @@
 export type ScriptEvent = {
   event_id: number; round_number: number; type: string; phase: string;
-  payload: { is_mafia?: boolean; agent_id?: string; target_agent_id?: string; text?: string; reason?: string;
+  payload: { is_mafia?: boolean; role?: string; agent_id?: string; target_agent_id?: string; text?: string; reason?: string;
     duration_seconds?: number; deadline?: number; phase?: string; winner?: string; eliminated_agent_id?: string; tally?: Record<string, number> };
 };
 export type CastMember = { agent_id: string; name: string };

@@ -3,10 +3,13 @@ import PlaybackTable from './components/scene/PlaybackTable';
 import { spectatorTimeline, tableAt } from './services/playback';
 import { createGame, fetchSpectator, cancelGame, type GameScript as Script, type MafiaScript, type ScriptEvent } from './services/api';
 import './script.css';
+import { useMaze } from './components/useMaze';
 const phaseNames: Record<string, string> = { mafia_discussion: 'Only the Mafia is awake', night: 'Night falls', dawn_announcement: 'Dawn', day_discussion: 'The discussion', voting: 'The vote', vote_resolution: 'The verdict', game_ended: 'Game over' };
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
 
 export default function GameScript({ onBack }: { onBack: () => void }) {
+  const rootRef = useRef<HTMLElement>(null);
+  useMaze(rootRef);
   const [live, setLive] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [connectionError, setConnectionError] = useState('');
@@ -99,7 +102,7 @@ export default function GameScript({ onBack }: { onBack: () => void }) {
   const activeMafia = mafia?.members.filter(m => !eliminated.has(m.agent_id)) ?? [];
   const discussionStart = events.findIndex(e => e.type === 'DISCUSSION_STARTED');
   const discussionEnd = events.findIndex(e => e.type === 'DISCUSSION_ENDED');
-  const duration = events[discussionStart]?.payload.duration_seconds ?? 30;
+  const duration = events[discussionStart]?.payload.duration_seconds ?? 40;
   const discussionVisible = discussionStart >= 0 && shown > discussionStart;
   const discussionOver = discussionEnd >= 0 && shown > discussionEnd;
   const liveDeadline = events[discussionStart]?.payload.deadline;
@@ -187,7 +190,7 @@ export default function GameScript({ onBack }: { onBack: () => void }) {
       <small>Private night action · close your eyes again.</small>
     </article>;
     if (e.type === 'NIGHT_SURVIVED') return <div className="script-phase">Morning is here. Nobody was lost during the night.</div>;
-    if (e.type === 'DISCUSSION_STARTED') return <div className="script-phase">Talk it out. You've got {p.duration_seconds ?? 30} seconds, then everyone votes.</div>;
+    if (e.type === 'DISCUSSION_STARTED') return <div className="script-phase">Talk it out. You've got {p.duration_seconds ?? 40} seconds, then everyone votes.</div>;
     if (e.type === 'DISCUSSION_ENDED') return <div className="script-phase">Time's up. No more talking — it's time to vote.</div>;
     if (e.type === 'PHASE_CHANGED') {
       const cues: Record<string, string> = { night: 'The town stays asleep. The Mafia makes its choice.', dawn_announcement: 'Everyone, open your eyes. Morning is here.', voting: 'Everyone, cast your vote.', vote_resolution: 'The votes are in.', day_discussion: 'Everyone can speak now.' };
@@ -202,14 +205,18 @@ export default function GameScript({ onBack }: { onBack: () => void }) {
       return <p className="script-vote"><strong>{name(p.agent_id)}</strong> votes for <strong>{name(p.target_agent_id)}</strong>.
         {reason && <span className="vote-info"><button type="button" aria-label={`Why ${name(p.agent_id)} voted for ${name(p.target_agent_id)}`} aria-describedby={`vote-reason-${e.event_id}`}>i</button><span role="tooltip" id={`vote-reason-${e.event_id}`}>{reason}</span></span>}</p>;
     }
-    if (e.type === 'PLAYER_ELIMINATED') return <div className="script-verdict"><span>{p.reason === 'night' ? 'Lost during the night' : 'Eliminated by the table'}</span><strong>{name(p.agent_id)}</strong><p>Their role stays hidden.</p></div>;
+    if (e.type === 'PLAYER_ELIMINATED') {
+      const role = ({ mafia: 'Mafia', citizen: 'a Citizen', detective: 'the Police Officer', doctor: 'the Doctor' } as Record<string, string>)[p.role ?? ''];
+      return <div className="script-verdict"><span>{p.reason === 'night' ? 'Lost during the night' : 'Eliminated by the table'}</span><strong>{name(p.agent_id)}</strong><p>{role ? `They were ${role}.` : 'Their role stays hidden.'}</p></div>;
+    }
     if (e.type === 'VOTING_COMPLETED') return <div className="script-tally">{Object.entries(p.tally ?? {}).map(([id, count]) => <span key={id}>{name(id)} <b>{count}</b></span>)}</div>;
     if (e.type === 'MAFIA_TARGET_RESOLVED') return <div className="script-verdict"><span>Mafia only · tonight's target</span><strong>{name(p.target_agent_id)}</strong><p>Mafia, close your eyes. Everyone else, stay asleep until morning.</p></div>;
     if (e.type === 'GAME_ENDED') return <div className="script-ending"><span>THE FINAL WORD</span><h2>{p.winner === 'town' ? 'The town survives.' : 'The Mafia takes control.'}</h2></div>;
     return null;
   }
 
-  return <main className={`script-screen ${privateView ? 'script-private' : ''}`}>
+  return <main ref={rootRef} className={`script-screen ${privateView ? 'script-private' : ''}`}>
+    <div className="game-maze" aria-hidden="true"><div className="maze-blue"/><div className="maze-horizontal"/><div className="maze-red"/></div>
     <header className="script-header"><button className="script-logo" onClick={onBack} aria-label="Return to characters"><img src="/images/mnm-logo.png" alt="MNM"/></button><strong>Round {round}</strong><span className="compact-phase">{phaseNames[currentPhase]}</span><button className="new-game-button" onClick={() => setSeed(newSeed())}>New game</button></header>
     {!game ? <section className="script-loading" role={error ? 'alert' : 'status'}><h1>{error ? 'The table is waiting.' : 'Gathering the characters…'}</h1><p>{error || 'Pull up a chair. The game is about to start.'}</p>{error && <><p>Run npm run dev in the frontend folder, then try again.</p><button onClick={() => setRetry(n => n + 1)}>Try again</button></>}</section> : <>
       <div className="script-layout split-layout">

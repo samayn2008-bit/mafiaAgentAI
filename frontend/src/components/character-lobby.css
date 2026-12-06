@@ -9,3 +9,19 @@
 @media(min-width:1500px){.persona-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lobby-layout{grid-template-columns:minmax(0,1.15fr) minmax(320px,1fr)}}
 @media(max-width:900px){.lobby-layout{grid-template-columns:1fr}.persona-details{position:static}.persona-card{min-height:74px}}
 @media(max-width:480px){.persona-grid{grid-template-columns:1fr}.persona-card{padding:12px}.persona-details{padding:20px}.persona-traits{grid-template-columns:1fr 1fr}.character-lobby .lobby-start{width:100%;min-width:0;font-size:18px}}
+
+/* Editorial display type for the cast screen. */
+.character-lobby{font-family:'Avenir Next',Avenir,'Trebuchet MS',sans-serif}
+.lobby-title h1{font-family:Impact,'Arial Narrow',sans-serif;font-size:clamp(50px,7vw,100px);font-weight:400;line-height:.95;letter-spacing:.015em;text-transform:uppercase;color:#f4e7ce;text-shadow:0 3px 28px #d2a15b24}
+.lobby-title>span{font-size:15px;letter-spacing:.015em;color:#c2b9a8}
+.lobby-header>span,.detail-eyebrow{font-family:'SFMono-Regular',Consolas,monospace;font-size:10px;font-weight:700;letter-spacing:.18em;color:#c8ac7f}
+.persona-card strong{font-family:'Avenir Next',Avenir,sans-serif;font-weight:800;font-size:16px;letter-spacing:-.025em}
+.persona-monogram{font-family:Impact,'Arial Narrow',sans-serif;font-weight:400;font-size:19px;letter-spacing:.035em}
+.card-archetype,.detail-archetype{font-family:'SFMono-Regular',Consolas,monospace;font-size:10px!important;letter-spacing:.08em;text-transform:uppercase}
+.persona-details h2{font-family:Impact,'Arial Narrow',sans-serif;font-weight:400;font-size:clamp(38px,4vw,58px);line-height:1;letter-spacing:.02em;text-transform:uppercase;color:#f7ead5;overflow-wrap:anywhere}
+.persona-summary{font-size:15px!important;line-height:1.65!important;color:#c6c0b5!important}
+.trait-heading h3{font-family:'Avenir Next',Avenir,sans-serif;font-size:15px;font-weight:800;letter-spacing:-.01em}
+.trait-heading>span,.trait-label b{font-family:'SFMono-Regular',Consolas,monospace;font-variant-numeric:tabular-nums}
+.trait-help button{font-family:'Avenir Next',Avenir,sans-serif;font-weight:600}
+.lobby-footer strong{font-weight:800;letter-spacing:-.02em}.character-lobby .lobby-start{font-family:'Avenir Next',Avenir,sans-serif;font-weight:800!important;letter-spacing:.015em}
+@media(max-width:480px){.lobby-title h1{font-size:clamp(44px,13vw,68px)}.persona-details h2{font-size:38px}}

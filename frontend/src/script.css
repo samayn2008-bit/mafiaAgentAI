@@ -32,3 +32,36 @@
 .script-role-choice{padding:14px;border-left:3px solid currentColor;border-radius:6px;background:#ffffff08;font-size:13px;line-height:1.6}.doctor-choice{color:#fff}.police-choice{color:#78baff;background:#369cff12}.script-role-choice small{opacity:.7}.script-role-choice em{display:block}
 
 .vote-info{position:relative;display:inline-block;margin-left:8px;vertical-align:middle}.script-screen .vote-info button{display:grid;place-items:center;width:19px;height:19px;padding:0;border:1px solid #8197b0;border-radius:50%;background:#1b293b;color:#d6e4f5;font:600 12px Georgia,serif}.vote-info [role=tooltip]{display:none;position:absolute;z-index:20;right:0;bottom:calc(100% + 8px);width:240px;max-width:65vw;padding:10px 12px;border:1px solid #52667e;border-radius:8px;background:#1a2637;color:#edf3fc;font-size:12px;line-height:1.5;box-shadow:0 8px 24px #0009}.vote-info:hover [role=tooltip],.vote-info:focus-within [role=tooltip]{display:block}
+
+/* Carry the welcome screen's moving maze into the game. */
+.script-screen{position:relative;isolation:isolate;background:#0b0906}
+.game-maze{position:absolute;z-index:-1;inset:0;overflow:hidden;pointer-events:none;opacity:.34}
+.game-maze:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#090704c4,#0907048c 55%,#090704ce);pointer-events:none}
+.game-maze .maze-horizontal{opacity:.25}
+.script-header{border-color:#c9a46a2e}
+.split-table-pane{background:radial-gradient(ellipse at 50% 50%,#392b1b99,#0e0b08db);border-color:#cda86b40}
+.split-table-heading{border-color:#cda86b24}.split-table-heading>span{color:#d1ba95;letter-spacing:.13em}
+.split-layout .script-paper{background:#17130ee8;border-color:#cda86b40;box-shadow:0 18px 60px #0009}
+.script-screen button{border-color:#cda86b45;background:#282117;color:#eee2cd}
+.script-screen button:hover{background:#3a2c1c}
+.script-event.is-current{border-color:#ddb46d;background:#d6ad6910}
+.script-avatar{background:#36291a;border-color:#d6b47555;color:#f4dfbb}
+.script-narrator-cue{border-color:#d2a95f;background:#d3a75f0d;color:#eadcc3}
+.discussion-clock{color:#e5ba76}
+.rotation-control button[aria-pressed=true]{color:#e5ba76;border-color:#e5ba7666}
+.split-transport{background:#17130ee8;border-color:#cda86b40}
+.script-private .split-table-pane{background:radial-gradient(ellipse at 50% 45%,#56152888,#10080be6);border-color:#fa536f66}
+.script-private .script-paper{background:#1b0b12ec;border-color:#fa536f66}
+@media(prefers-reduced-motion:reduce){.game-maze .maze-blue,.game-maze .maze-horizontal,.game-maze .maze-red{animation:none}}
+
+/* Strong display type, with calmer text for longer conversations. */
+.script-screen{font-family:'Avenir Next',Avenir,'Trebuchet MS',sans-serif}
+.script-header strong,.split-layout .script-paper-heading h2{font-family:Impact,'Arial Narrow',sans-serif;font-weight:400;letter-spacing:.045em;text-transform:uppercase}
+.script-header strong{font-size:20px}.split-layout .script-paper-heading h2{font-size:30px;line-height:1}
+.split-table-heading>span,.compact-phase,.script-phase,.script-verdict span,.script-narrator-cue,.script-private-notice strong{font-family:'SFMono-Regular',Consolas,monospace;font-weight:600;letter-spacing:.08em}
+.script-phase{font-size:11px;line-height:1.6}.script-line strong{font-weight:800;letter-spacing:-.015em}
+.script-event .script-line p{font-size:14px;line-height:1.65;letter-spacing:.005em;color:#e2e5e7}
+.script-verdict strong,.script-ending h2{font-family:Impact,'Arial Narrow',sans-serif;font-weight:400;letter-spacing:.025em}
+.discussion-clock b{font-family:'SFMono-Regular',Consolas,monospace;font-size:23px;font-weight:700;letter-spacing:-.06em}
+.script-screen button{font-weight:700;letter-spacing:.01em}
+@media(max-width:760px){.script-header strong{font-size:17px}.split-layout .script-paper-heading h2{font-size:25px}.script-event .script-line p{font-size:13px}}

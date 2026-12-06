@@ -42,11 +42,11 @@ type Seat = {name:string;color:string;alive?:boolean;muted?:boolean;voting?:bool
 export default function MafiaScene({speaker,night,voting,focus,cast=players,privateView=false,roleColor}:{speaker:number;night:boolean;voting:boolean;focus:boolean;cast?:Seat[];privateView?:boolean;roleColor?:string}) {
   return <SceneBoundary><Canvas gl={{ alpha: true }} shadows dpr={[1,1.75]} camera={{position:[8,9,10],fov:43}} fallback={<div className="scene-fallback">Enable WebGL to see the 3D table.</div>}>
         <ambientLight intensity={night ? .5 : 1.2}/>
-    <hemisphereLight args={['#b5c9e4','#4d3e30',night ? .7 : 1.3]}/>
-    <spotLight position={[0,9,0]} angle={.68} penumbra={.7} intensity={night ? 100 : 180} color={roleColor ?? (privateView ? '#ff6178' : '#ffe2b0')} castShadow shadow-mapSize={[1024,1024]}/>
-    <pointLight position={[-5,3,-4]} color="#719fd5" intensity={night ? 18 : 8}/>
+    <hemisphereLight args={['#d8c7aa','#08151d',night ? .7 : 1.3]}/>
+    <spotLight position={[0,9,0]} angle={.68} penumbra={.7} intensity={night ? 100 : 180} color={roleColor ?? (privateView ? '#ff6178' : '#e0bd80')} castShadow shadow-mapSize={[1024,1024]}/>
+    <pointLight position={[-5,3,-4]} color="#c99d60" intensity={night ? 18 : 8}/>
     <Suspense fallback={null}>
-      <MafiaTable/>
+      <MafiaTable privateView={privateView}/>
       {cast.map((p,i)=><Character3D key={i} index={i} count={cast.length} color={p.color} speaking={speaker===i} voting={p.voting ?? voting} night={night} alive={p.alive} muted={p.muted} privateView={privateView} roleColor={roleColor}/>)}
       <Camera speaker={speaker} focus={focus} count={cast.length}/>
     </Suspense>
