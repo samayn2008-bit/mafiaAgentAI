@@ -1,4 +1,6 @@
 # Implemented architecture
+> Update 2026-12-05: browser games now run live with procedural character dialogue, reactive speaker bidding and a 30-second public discussion deadline. See [current implementation and contract review notes](orchestration-implementation.md#implemented-no-model-mode). These agents use deterministic policies and authored language composition; no runtime model/API is used in this mode. Earlier status below is historical.
+
 > Update 2026-12-04: the backend now supports five- and eight-player games with P1 persona agents, private Mafia planning, collective night choices, guarded action handlers and expanded tests. See [orchestration implementation and contract review notes](orchestration-implementation.md) for current behavior and run commands. The original baseline description below is historical and contains outdated agent/orchestration status.
 
 Python/Pydantic contracts → recipient-specific observations → async agent interface → validation → deterministic engine → classified ordered events → public JSONL replay.
