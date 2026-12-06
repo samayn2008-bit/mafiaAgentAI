@@ -19,7 +19,7 @@ from app.agents.personality import Personality, clamp
 from app.schemas.agent import AgentObservation
 
 SPEECH_KINDS = ("accuse", "counter_accuse", "defend_self", "deflect", "defend_ally", "call_out",
-                "reveal", "fake_claim", "question", "opinion")
+                "reveal", "fake_claim", "question", "opinion", "answer", "disagree")
 
 
 @dataclass
@@ -171,6 +171,18 @@ class _Ctx:
                 return self.d("counter_accuse", accuser, f"{mem.name(accuser)} accused me; attacking back")
             kind = "deflect" if self.role == "mafia" else "defend_self"
             return self.d(kind, accuser, f"{mem.name(accuser)} accused me; answering the charge")
+
+        # Answer direct questions and challenge attacks on trusted players.
+        speeches = [e for e in self.obs.public_events if e.get("type") == "AGENT_SPEECH"
+                    and e.get("event_id", 0) > mem.answered_up_to]
+        if speeches:
+            last = speeches[-1]["payload"]
+            actor, target = last.get("agent_id"), last.get("target_agent_id")
+            is_question = last.get("speech_act") == "question" or (not last.get("speech_act") and "?" in last.get("text", ""))
+            if actor in self.eligible and target == self.me and is_question:
+                return self.d("answer", actor, "answering a direct question")
+            if target in self.eligible and actor != self.me and b.bond(target) > 0.3 and last.get("speech_act") == "accusation":
+                return self.d("disagree", target, "challenging pressure on a trusted player")
 
         # 5. Defend teammates (mafia) or bonded players under pressure.
         pool = self.allies if self.role == "mafia" else {a for a in self.eligible if b.bond(a) > 0.3}

@@ -202,6 +202,9 @@ class AgentMemory:
         mentioned = [p["target_agent_id"]] if p.get("target_agent_id") else self.roster.mentions(text, exclude=[actor])
         target = mentioned[0] if mentioned else None
         kind = classify_speech(text, p.get("emotion"), target is not None)
+        act = p.get("speech_act")
+        if act in {"accusation", "defense", "self_defense", "question", "answer", "neutral"}:
+            kind = act if target is not None else "neutral"
         claim = find_claim(text)
         importance, label, mkind = 0.2, f'{self.name(actor)} said: "{text}"', "speech"
         if kind == "accusation":

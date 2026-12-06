@@ -1,6 +1,8 @@
 """Run a bounded autonomous game with validated actions and deterministic recovery."""
 import asyncio
 import math
+import time
+from collections import Counter
 from pydantic import TypeAdapter
 
 from app.schemas.agent import AgentAction, SpeakAction, VoteAction, InvestigateAction, NightAction
@@ -34,15 +36,19 @@ class MockAgent:
 
 
 class Orchestrator:
-    def __init__(self, engine, agents, timeout=25):
+    def __init__(self, engine, agents, timeout=25, night_speech_delay=0):
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be positive and finite")
+        if not math.isfinite(night_speech_delay) or not 0 <= night_speech_delay <= 10:
+            raise ValueError("night_speech_delay must be between zero and ten seconds")
         expected = {p.agent_id for p in engine.state.players}
         if set(agents) != expected or any(not callable(getattr(a, "decide", None)) for a in agents.values()):
             raise ValueError("Provide exactly one decision-capable agent for every player")
         if len({id(a) for a in agents.values()}) != len(agents):
             raise ValueError("Each player requires an independent agent instance")
         self.engine, self.agents, self.timeout = engine, dict(agents), timeout
+        self.discussion_deadline = None
+        self.night_speech_delay = night_speech_delay
 
     async def request(self, agent_id):
         e = self.engine
@@ -79,28 +85,93 @@ class Orchestrator:
                 for pass_index, agent_id in discussion_order(
                         e.state, e.config.mafia_discussion_turns_per_player, Role.MAFIA):
                     speak.apply(e, agent_id, await self.request(agent_id), pass_index)
+                    if self.night_speech_delay:
+                        await asyncio.sleep(self.night_speech_delay)
             e.transition(Phase.NIGHT)
             for agent_id in speaking_order(e.state, Role.DETECTIVE):
                 investigate.apply(e, agent_id, await self.request(agent_id))
             for agent_id in mafia:
                 role_action.apply(e, agent_id, await self.request(agent_id))
             role_action.resolve(e)
+            if self.night_speech_delay:
+                await asyncio.sleep(self.night_speech_delay)
             e.transition(Phase.DAWN)
             role_action.resolve_dawn(e)
+            if self.night_speech_delay:
+                await asyncio.sleep(min(2, self.night_speech_delay))
             if e.check_winner():
                 break
             e.transition(Phase.DISCUSSION)
-            for pass_index, agent_id in discussion_order(e.state, e.config.discussion_turns_per_player):
-                speak.apply(e, agent_id, await self.request(agent_id), pass_index)
+            if e.config.reactive_discussion:
+                await self.discuss()
+            else:
+                for pass_index, agent_id in discussion_order(e.state, e.config.discussion_turns_per_player):
+                    speak.apply(e, agent_id, await self.request(agent_id), pass_index)
             e.transition(Phase.VOTING)
             # Day votes are public immediately, preserving the established information order.
             for agent_id in speaking_order(e.state):
                 vote.apply(e, agent_id, await self.request(agent_id))
+                if self.night_speech_delay:
+                    await asyncio.sleep(min(1, self.night_speech_delay))
             e.transition(Phase.RESOLUTION)
             vote.resolve(e)
+            if self.night_speech_delay:
+                await asyncio.sleep(min(2, self.night_speech_delay))
             e.check_winner()
         self._deliver_final_observations()
         return e
+
+    async def discuss(self):
+        """Agents bid after each utterance; the engine alone grants the floor.
+
+        Wall-clock deadline includes decision latency and reading time. A timed-out
+        utterance cannot be emitted after voting begins. Never overlap speakers.
+        """
+        e = self.engine
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + e.config.discussion_seconds
+        self.discussion_deadline = time.time() + e.config.discussion_seconds
+        e.emit("DISCUSSION_STARTED", {"duration_seconds": e.config.discussion_seconds,
+                                      "deadline": self.discussion_deadline})
+        counts = Counter()
+        previous = None
+        try:
+            while loop.time() < deadline:
+                candidates = []
+                for aid in speaking_order(e.state):
+                    if aid == previous or counts[aid] >= 12:
+                        continue
+                    agent = self.agents[aid]
+                    try:
+                        bid = getattr(agent, "speaking_bid", lambda obs: 1.0)(
+                            build_observation(e.state, e.events, aid))
+                        if not isinstance(bid, (float, int)) or not math.isfinite(bid):
+                            continue
+                        # Diminishing priority prevents a pair of reactive players monopolising the floor.
+                        candidates.append((bid / (1 + counts[aid]) - counts[aid] * 0.5, aid))
+                    except Exception as exc:
+                        e.emit("AGENT_OBSERVATION_FAILED", {"agent_id": aid, "error_type": type(exc).__name__}, "inspector")
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    break
+                if not candidates:
+                    await asyncio.sleep(remaining)
+                    break
+                _, aid = max(candidates)
+                try:
+                    action = await asyncio.wait_for(self.request(aid), remaining)
+                except TimeoutError:
+                    break
+                if loop.time() >= deadline:
+                    break
+                speak.apply(e, aid, action, counts[aid])
+                counts[aid] += 1
+                previous = aid
+                await asyncio.sleep(min(max(1.5, len(action.message.split()) / 8),
+                                        max(0, deadline - loop.time())))
+        finally:
+            self.discussion_deadline = None
+        e.emit("DISCUSSION_ENDED", {"reason": "time_limit"})
 
     def _deliver_final_observations(self):
         # Optional P1 lifecycle hook: survivors learn the final elimination and game outcome.

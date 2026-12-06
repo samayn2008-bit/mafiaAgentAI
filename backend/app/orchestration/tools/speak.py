@@ -12,6 +12,8 @@ def apply(engine, actor: str, action: SpeakAction, pass_index: int = 0):
     engine.claim_action(actor, pass_index)
     payload = {"agent_id": actor, "text": action.message, "target_agent_id": action.target_agent_id,
                "emotion": action.emotion, "intensity": action.intensity}
+    if action.speech_act is not None:
+        payload["speech_act"] = action.speech_act
     if engine.state.phase == Phase.MAFIA_DISCUSSION:
         return engine.emit("MAFIA_SPEECH", payload, "private", speaking_order(engine.state, Role.MAFIA))
     return engine.emit("AGENT_SPEECH", payload)

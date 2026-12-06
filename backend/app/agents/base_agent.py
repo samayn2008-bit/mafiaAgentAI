@@ -60,6 +60,23 @@ class BaseMafiaAgent:
         self.role, self.round_number = str(observation.own_role), observation.round_number
         self.perceiver.observe(observation)
 
+    def speaking_bid(self, observation: AgentObservation) -> float:
+        """Request the floor using only this player's permitted observations."""
+        self.observe(observation)
+        score = self.personality.personality.talkativeness
+        if self.memory.unanswered_accusations_against(self.agent_id):
+            score += 4
+        if self.memory.pending_contradictions(observation.eligible_target_ids):
+            score += 2 * self.personality.personality.analytical
+        speeches = [e for e in observation.public_events if e.get("type") == "AGENT_SPEECH"]
+        if (speeches and speeches[-1]["payload"].get("target_agent_id") == self.agent_id
+                and speeches[-1]["payload"].get("speech_act") in {None, "question", "accusation"}):
+            score += 3
+        if self.role == "detective" and any(v and k not in self.memory.revealed_investigations
+                                             for k, v in self.memory.investigations.items()):
+            score += 3
+        return score
+
     def drain_belief_updates(self) -> list[dict]:
         """Belief changes since the last call, for PRIVILEGED (inspector-visibility) BELIEF_UPDATED events."""
         return self.beliefs.drain_changes()

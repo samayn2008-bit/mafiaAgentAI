@@ -11,6 +11,7 @@ class SpeakAction(Contract):
     action_type: Literal["speak"] = "speak"
     message: str = Field(min_length=1, max_length=1000)
     target_agent_id: str | None = None
+    speech_act: Literal["question", "answer", "accusation", "defense", "self_defense", "neutral"] | None = None
     emotion: str | None = None
     intensity: float = Field(default=0.5, ge=0, le=1)
 class VoteAction(Contract):

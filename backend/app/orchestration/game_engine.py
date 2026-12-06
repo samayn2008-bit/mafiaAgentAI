@@ -64,7 +64,7 @@ class GameEngine:
 
     def claim_action(self, agent_id: str, pass_index: int = 0) -> None:
         """One accepted action per scheduled slot; validation must precede this call."""
-        limit = (self.config.discussion_turns_per_player if self.state.phase == Phase.DISCUSSION
+        limit = ((12 if self.config.reactive_discussion else self.config.discussion_turns_per_player) if self.state.phase == Phase.DISCUSSION
                  else self.config.mafia_discussion_turns_per_player if self.state.phase == Phase.MAFIA_DISCUSSION
                  else 1)
         if not 0 <= pass_index < limit:

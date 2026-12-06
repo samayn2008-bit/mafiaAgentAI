@@ -13,6 +13,8 @@ import random
 from app.agents.personality import Personality
 
 CORE = {
+    "answer": ["{t}, I am still comparing the claims. I do not have proof yet."],
+    "disagree": ["I will defend {t}; that argument has not convinced me."],
     "mafia_plan": ["I propose targeting {t} tonight. Let us compare the threats and agree on our choice."],
     "accuse": ["{t}, I do not like how you have been acting. I think you are mafia.",
                "Everything points at {t}. I am accusing {t} openly."],

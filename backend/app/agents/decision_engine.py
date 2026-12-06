@@ -51,6 +51,7 @@ class DecisionEngine:
         self.memory, self.beliefs, self.perceiver = memory, beliefs, perceiver
         self.seed, self.max_attempts, self.time_budget = seed, max_attempts, time_budget
         self.stats = EngineStats()
+        self.procedural_dialogue = False
         self.last_directive: Directive | None = None
         self.last_intent: str | None = None
 
@@ -76,11 +77,21 @@ class DecisionEngine:
         if d.action_type == "speak":
             target = d.target_id if d.target_id in obs.eligible_target_ids else None
             return SpeakAction(agent_id=aid, message=message or "...", target_agent_id=target,
-                               emotion=emotion, intensity=d.intensity)
+                               emotion=emotion, intensity=d.intensity,
+                               speech_act=({"accuse": "accusation", "counter_accuse": "accusation",
+                                            "reveal": "accusation", "fake_claim": "accusation",
+                                            "call_out": "accusation", "defend_self": "self_defense",
+                                            "deflect": "self_defense", "defend_ally": "defense",
+                                            "disagree": "defense", "question": "question",
+                                            "answer": "answer"}.get(d.kind, "neutral")
+                                           if self.procedural_dialogue else None))
         cls = {"vote": VoteAction, "investigate": InvestigateAction, "night_action": NightAction}[d.action_type]
         return cls(agent_id=aid, target_agent_id=d.target_id)
 
     async def _verbalise(self, obs: AgentObservation, d: Directive):
+        if self.procedural_dialogue:
+            from app.agents.dialogue import compose
+            return compose(self.personality, d, obs, self.memory, self.seed), d.emotion, d.reason, {}
         nm = self.memory.name
         system = build_system_prompt(self.personality, str(obs.own_role), [nm(a) for a in sorted(self.perceiver.allies)], obs.channel)
         deadline = time.monotonic() + self.time_budget
