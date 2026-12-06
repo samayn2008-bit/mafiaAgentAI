@@ -11,5 +11,5 @@ def apply(engine, actor: str, action: InvestigateAction):
     engine.claim_action(actor)
     target = get_player(engine.state, action.target_agent_id)
     return engine.emit("INVESTIGATION_RESULT", {
-        "target_agent_id": target.agent_id, "is_mafia": target.role == Role.MAFIA,
+        "agent_id": actor, "reason": action.reason, "target_agent_id": target.agent_id, "is_mafia": target.role == Role.MAFIA,
     }, "private", [actor])

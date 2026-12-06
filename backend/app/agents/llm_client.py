@@ -146,12 +146,16 @@ class GeminiClient:
         self.model = model or os.getenv("MODEL_NAME") or DEFAULT_GEMINI_MODEL
         self.timeout, self.retries, self.max_tokens = timeout, retries, max_tokens
         self._types = types
-        self._client = genai.Client(api_key=key)
+        # Disable SDK retries so every network attempt is counted by our limiter.
+        self._client = genai.Client(api_key=key, http_options=types.HttpOptions(
+            retry_options=types.HttpRetryOptions(attempts=1)))
         self.usage = LLMUsage()
 
     async def generate(self, system: str, user: str, *, context: dict[str, Any] | None = None) -> str:
         last: Exception | None = None
         for attempt in range(self.retries + 1):
+            from app.services.gemini_rate_limit import acquire
+            await acquire()
             t0 = time.monotonic()
             self.usage.calls += 1
             try:

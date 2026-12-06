@@ -18,15 +18,22 @@ class VoteAction(Contract):
     agent_id: str
     action_type: Literal["vote"] = "vote"
     target_agent_id: str
+    reason: str = Field(default="No explanation was available for this vote.", max_length=500)
 class InvestigateAction(Contract):
+    reason: str = Field(default="I want to check this player before trusting them.", max_length=500)
     agent_id: str
     action_type: Literal["investigate"] = "investigate"
     target_agent_id: str
+class ProtectAction(Contract):
+    agent_id: str
+    action_type: Literal["protect"] = "protect"
+    target_agent_id: str
+    reason: str = Field(default="I want to keep this player safe tonight.", max_length=500)
 class NightAction(Contract):
     agent_id: str
     action_type: Literal["night_action"] = "night_action"
     target_agent_id: str
-AgentAction = Annotated[SpeakAction | VoteAction | InvestigateAction | NightAction, Field(discriminator="action_type")]
+AgentAction = Annotated[SpeakAction | VoteAction | InvestigateAction | ProtectAction | NightAction, Field(discriminator="action_type")]
 class AgentObservation(Contract):
     agent_id: str
     round_number: int

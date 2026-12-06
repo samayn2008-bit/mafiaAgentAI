@@ -16,7 +16,7 @@ import time
 from dataclasses import dataclass
 
 from app.agents.beliefs import BeliefState
-from app.agents.llm_client import LLMClient, LLMError, extract_json
+from app.agents.llm_client import GeminiClient, LLMClient, LLMError, extract_json
 from app.agents.memory import AgentMemory
 from app.agents.perception import Perceiver
 from app.agents.personality import Personality
@@ -24,7 +24,7 @@ from app.agents.policy import Directive, plan
 from app.agents.prompts import EMOTIONS, build_system_prompt, build_user_prompt
 from app.agents.templates import clamp_words, render_message
 from app.schemas.agent import (AgentAction, AgentObservation, InvestigateAction, NightAction,
-                               SpeakAction, VoteAction)
+                               SpeakAction, VoteAction, ProtectAction)
 
 # What a mafia player must never say publicly.
 _MAFIA_LEAKS = re.compile(
@@ -85,8 +85,8 @@ class DecisionEngine:
                                             "disagree": "defense", "question": "question",
                                             "answer": "answer"}.get(d.kind, "neutral")
                                            if self.procedural_dialogue else None))
-        cls = {"vote": VoteAction, "investigate": InvestigateAction, "night_action": NightAction}[d.action_type]
-        return cls(agent_id=aid, target_agent_id=d.target_id)
+        cls = {"protect": ProtectAction, "vote": VoteAction, "investigate": InvestigateAction, "night_action": NightAction}[d.action_type]
+        return cls(agent_id=aid, target_agent_id=d.target_id, **({"reason": d.reason} if d.action_type in {"protect", "investigate", "vote"} else {}))
 
     async def _verbalise(self, obs: AgentObservation, d: Directive):
         if self.procedural_dialogue:
@@ -110,6 +110,12 @@ class DecisionEngine:
                 raw = await asyncio.wait_for(self.llm.generate(system, user, context=ctx), remaining)
                 data = extract_json(raw)
                 msg = str(data.get("message") or "").strip()
+                from app.agents.dialogue import conversational
+                msg = conversational(msg, self.memory)
+                if obs.channel == "mafia" and any(msg == e.get("text") for e in obs.private_messages
+                        if e.get("type") == "MAFIA_SPEECH" and e.get("agent_id") == self.agent_id
+                        and e.get("round_number") == obs.round_number):
+                    raise LLMError("repeated Mafia line; respond to your teammate and move the plan forward")
                 if not msg:
                     raise LLMError("empty message")
             except (LLMError, TimeoutError, TypeError, KeyError, ValueError) as exc:
@@ -121,9 +127,13 @@ class DecisionEngine:
                 feedback = f"Your previous reply {problem}. Rewrite it without that."
                 continue
             emo = data.get("emotion") if data.get("emotion") in EMOTIONS else d.emotion
-            return (clamp_words(msg, int(d.max_words * 1.4))[:1000], emo,
+            word_limit = min(d.max_words, 25) if isinstance(self.llm, GeminiClient) else int(d.max_words * 1.4)
+            return (clamp_words(msg, word_limit)[:1000], emo,
                     str(data.get("intent_summary") or d.reason)[:300], self._proposals(data, obs))
         self.stats.fallbacks += 1
+        if d.kind == "mafia_plan":
+            from app.agents.dialogue import compose
+            return compose(self.personality, d, obs, self.memory, self.seed), d.emotion, f"[fallback] {d.reason}", {}
         rng = random.Random(f"{self.seed}|{self.agent_id}|{obs.round_number}|fallback")
         msg = render_message(d.kind, self.personality, nm(d.target_id) if d.target_id else None,
                              d.max_words, rng, d.extra.get("contradiction"))

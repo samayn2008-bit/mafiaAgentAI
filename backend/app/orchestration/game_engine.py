@@ -20,16 +20,16 @@ class GameEngine:
         Phase.RESOLUTION: {Phase.NIGHT, Phase.MAFIA_DISCUSSION, Phase.ENDED},
         Phase.ENDED: set(),
     }
-    _private_events = {"INVESTIGATION_RESULT", "MAFIA_SPEECH", "MAFIA_TARGET_CHOSEN", "MAFIA_TARGET_RESOLVED"}
+    _private_events = {"VOTE_REASON", "DOCTOR_PROTECTED", "INVESTIGATION_RESULT", "MAFIA_SPEECH", "MAFIA_TARGET_CHOSEN", "MAFIA_TARGET_RESOLVED"}
     _inspector_events = {"ACTION_FAILED", "BELIEF_UPDATED", "AGENT_OBSERVATION_FAILED"}
 
     def __init__(self, game_id: str, config: GameConfig | None = None):
         self.config = (config or GameConfig()).model_copy(deep=True)
         counts = Counter(self.config.roles)
         expected = {5: {Role.MAFIA: 1, Role.DETECTIVE: 1, Role.CITIZEN: 3},
-                    8: {Role.MAFIA: 2, Role.DETECTIVE: 1, Role.CITIZEN: 5}}
+                    8: {Role.MAFIA: 2, Role.DETECTIVE: 1, Role.DOCTOR: 1, Role.CITIZEN: 4}}
         if counts != expected.get(len(self.config.roles)):
-            raise ValueError("Supported rosters: 1 Mafia/1 Detective/3 Citizens or 2 Mafia/1 Detective/5 Citizens")
+            raise ValueError("Supported rosters: 1 Mafia/1 Detective/3 Citizens or 2 Mafia/1 Police/1 Doctor/4 Citizens")
         if (self.config.first_phase != "night" or self.config.tie_rule != "lowest_agent_id"
                 or self.config.night_action_order != ["investigate", "mafia_kill"]):
             raise ValueError("Unsupported rules: night first, investigation before kill, lowest ID vote tie-break")
@@ -54,6 +54,8 @@ class GameEngine:
             recipient = get_player(self.state, agent_id)
             if kind.startswith("MAFIA_") and recipient.role != Role.MAFIA:
                 raise ValueError("Mafia events may only be addressed to Mafia")
+            if kind == "DOCTOR_PROTECTED" and recipient.role != Role.DOCTOR:
+                raise ValueError("Protection results may only be addressed to the Doctor")
             if kind == "INVESTIGATION_RESULT" and recipient.role != Role.DETECTIVE:
                 raise ValueError("Investigation results may only be addressed to the Detective")
         event = GameEvent(event_id=len(self.events) + 1, game_id=self.state.game_id, type=kind,

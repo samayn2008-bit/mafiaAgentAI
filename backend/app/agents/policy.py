@@ -49,6 +49,9 @@ def plan(obs: AgentObservation, memory: AgentMemory, beliefs: BeliefState, perso
     action = obs.allowed_actions[0]
     if action == "vote":
         return ctx.vote()
+    if action == "protect":
+        best = min(eligible, key=lambda t: beliefs.get(t) - 0.3 * max(0, beliefs.bond(t)))
+        return Directive("protect", "protect", best, reason=ctx.night_reason(best, "protect"))
     if action == "investigate":
         return ctx.investigate()
     if action == "night_action":
@@ -71,6 +74,37 @@ class _Ctx:
     def noisy(self, ids, noise: float) -> list[str]:
         return sorted(ids, key=lambda t: -(self.b.get(t) + self.rng.gauss(0, noise)))
 
+    def night_reason(self, target: str, action: str) -> str:
+        """Explain the actual selection using only this player's observations."""
+        name = self.mem.name(target)
+        if self.obs.round_number == 1:
+            return ("I don't have much to go on yet. I'll protect " + name + " based on my first impression."
+                    if action == "protect" else
+                    "I don't have much to go on yet, but I have doubts about " + name + ". I'll check them first.")
+        parts = []
+        relevant = [e for e in self.obs.public_events if e.get('round_number', 0) < self.obs.round_number
+                    and e.get('payload', {}).get('agent_id') == target]
+        speech = next((e for e in reversed(relevant) if e.get('type') == 'AGENT_SPEECH'
+                       and e.get('payload', {}).get('text')), None)
+        if speech:
+            text = ' '.join(speech['payload']['text'].split())[:110].rstrip()
+            parts.append(f"In round {speech['round_number']}, {name} said: “{text}”.")
+        vote = next((e for e in reversed(relevant) if e.get('type') == 'VOTE_CAST'), None)
+        if vote:
+            parts.append(f"They also voted for {self.mem.name(vote['payload'].get('target_agent_id'))} in round {vote['round_number']}.")
+        previous = next((a for a in reversed(self.mem.own_actions) if a.get('action_type') == action
+                         and a.get('round', 0) < self.obs.round_number), None)
+        if previous:
+            parts.append(f"Last time, I {'protected' if action == 'protect' else 'investigated'} {self.mem.name(previous['target'])}.")
+            if action == 'investigate' and previous['target'] in self.mem.investigations:
+                result = 'Mafia' if self.mem.investigations[previous['target']] else 'not Mafia'
+                parts.append(f"That investigation found they were {result}.")
+        if action == 'protect':
+            parts.append(f"My current trust and suspicion estimates make {name} my choice to protect.")
+        else:
+            parts.append(f"My current suspicions point me toward checking {name}.")
+        return ' '.join(parts)[:500]
+
     # ---------- non-speech actions ----------
     def vote(self) -> Directive:
         pp, rnd = self.pp, self.obs.round_number
@@ -85,14 +119,24 @@ class _Ctx:
             return s + self.rng.gauss(0, pp.vote_noise)
 
         best = max(self.targets, key=score)
+        score_trust = self.b.get(best)
+        bond = self.b.bond(best)
+        pressure = self.mem.recent_accusation_count(best, rnd)
+        reason = f"I chose {self.mem.name(best)} with a suspicion level of {score_trust:.0%}."
+        if pressure:
+            reason += f" I also weighed {pressure} recent accusation{'s' if pressure != 1 else ''} against them."
+        if bond > 0:
+            reason += " My positive relationship with them counted in their favor."
+        if pp.vote_noise > 0:
+            reason += " My tendency to act on instinct also affected the choice."
         return Directive("vote", "vote", best, "neutral", 0.5,
-                         reason=f"voting for most suspicious: suspicion {self.b.get(best):.2f}, bond {self.b.bond(best):+.2f}")
+                         reason=reason)
 
     def investigate(self) -> Directive:
         fresh = [t for t in self.eligible if t not in self.mem.investigations] or self.eligible
         best = self.noisy(fresh, 0.03)[0]
         return Directive("investigate", "investigate", best, "calm", 0.4,
-                         reason=f"checking the most suspicious unchecked player (suspicion {self.b.get(best):.2f})")
+                         reason=self.night_reason(best, "investigate"))
 
     def night_action(self) -> Directive:
         if self.role != "mafia":
@@ -180,7 +224,9 @@ class _Ctx:
             actor, target = last.get("agent_id"), last.get("target_agent_id")
             is_question = last.get("speech_act") == "question" or (not last.get("speech_act") and "?" in last.get("text", ""))
             if actor in self.eligible and target == self.me and is_question:
-                return self.d("answer", actor, "answering a direct question")
+                candidates = [x for x in self.targets if x != actor] or self.targets
+                suspect = self.noisy(candidates, 0.03)[0]
+                return self.d("answer", actor, "answering with my current suspicion", suspect_id=suspect)
             if target in self.eligible and actor != self.me and b.bond(target) > 0.3 and last.get("speech_act") == "accusation":
                 return self.d("disagree", target, "challenging pressure on a trusted player")
 

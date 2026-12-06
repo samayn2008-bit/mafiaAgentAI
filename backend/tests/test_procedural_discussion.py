@@ -39,19 +39,23 @@ def test_complete_game_no_model_calls_and_deadline_events():
     asyncio.run(check())
 
 
-def test_deadline_cancels_slow_speaker_without_late_speech():
+def test_six_distinct_speakers_even_when_generation_exceeds_deadline():
     async def check():
         e, agents, _ = setup()
         e.state.phase = Phase.DISCUSSION
         async def slow(obs):
-            await asyncio.sleep(2)
+            from app.schemas.agent import SpeakAction
+            await asyncio.sleep(.03)
+            return SpeakAction(agent_id=obs.agent_id, message='I have a thought.')
         for a in agents.values():
             a.decide = slow
         loop = asyncio.get_running_loop()
         start = loop.time()
         await Orchestrator(e, agents).discuss()
-        assert .015 <= loop.time() - start < .5
-        assert not any(x.type == 'AGENT_SPEECH' for x in e.events)
+        assert .15 <= loop.time() - start < 1
+        speeches = [x for x in e.events if x.type == 'AGENT_SPEECH']
+        assert len(speeches) == 6
+        assert len({x.payload['agent_id'] for x in speeches}) == 6
     asyncio.run(check())
 
 
@@ -134,3 +138,30 @@ def test_conversational_dialogue_uses_first_names_and_keeps_claims_parseable():
             assert not any(phrase in msg.lower() for phrase in ('i propose', 'i do not', 'i am ', 'my position is provisional'))
             if kind in ('reveal', 'fake_claim'):
                 assert find_claim(msg) == 'detective'
+
+
+def test_answer_names_a_suspect_instead_of_repeating_uncertainty():
+    e, agents, _ = setup()
+    e.state.phase = Phase.DISCUSSION
+    actor = next(iter(agents.values()))
+    obs = build_observation(e.state, e.events, actor.agent_id)
+    questioner, suspect = obs.eligible_target_ids[:2]
+    directive = Directive('speak', 'answer', questioner, extra={'suspect_id': suspect})
+    text = compose(actor.personality, directive, obs, actor.memory, 2)
+    assert actor.memory.name(suspect).split()[0] in text
+    assert "I'm trying to figure out who's telling the truth" not in text
+
+
+def test_second_mafia_reply_moves_past_repeated_question():
+    e, agents, _ = setup()
+    e.state.phase = Phase.MAFIA_DISCUSSION
+    mafia = [p.agent_id for p in e.state.players if p.role.value == 'mafia']
+    actor = agents[mafia[1]]
+    obs = build_observation(e.state, e.events, actor.agent_id)
+    target = obs.eligible_target_ids[0]
+    own = {'type': 'MAFIA_SPEECH', 'round_number': 1, 'agent_id': actor.agent_id, 'target_agent_id': target, 'text': 'First suggestion'}
+    partner = {'type': 'MAFIA_SPEECH', 'round_number': 1, 'agent_id': mafia[0], 'target_agent_id': target, 'text': 'Who do we blame tomorrow?'}
+    obs = obs.model_copy(update={'private_messages': obs.private_messages + [own, partner]})
+    text = compose(actor.personality, Directive('speak', 'mafia_plan', target), obs, actor.memory, 3)
+    assert 'who do we blame' not in text.lower()
+    assert 'tomorrow' in text.lower()

@@ -61,7 +61,7 @@ How you behave:
 
 Output rules:
 - Reply with ONE JSON object and nothing else: {{"message": string, "emotion": one of {list(EMOTIONS)}, "intent_summary": string, "belief_updates": [{{"agent_id": string, "suspicion": number 0-1}}]}}
-- "message" is what you say aloud, in character. Refer to other players by their display name, exactly as listed.
+- "message" is what you say aloud, in character. Refer to other players by first name. Use everyday language and natural contractions such as "don't" and "I'm".
 - "intent_summary" is one short sentence describing what you are trying to achieve (shown to developers, never to players).
 - Only use facts from your memory and the conversation. Never invent events or private information."""
 
@@ -91,7 +91,16 @@ Your current suspicion of each player (0 = trusted, 1 = surely mafia):
 YOUR PLAN THIS TURN (already decided by your own strategy; follow it):
 - Tone: {directive.emotion} (intensity {directive.intensity:.2f})
 - Task: {task}
-- Length: at most {directive.max_words} words."""
+- Length: one or two short sentences, at most {min(directive.max_words, 25)} words."""
+    if directive.kind == 'answer' and directive.extra.get('suspect_id'):
+        prompt += f"\nGive {nm(directive.target_id)} a direct answer: your current suspect is {nm(directive.extra['suspect_id'])}. Explain your uncertainty honestly and refer to actual observed discussion if available."
+    prompt += "\nBe brief and conversational, like people talking to each other, with natural contractions and first names. Respond to the last relevant point and include other players' relevant views when useful. Make room for the other players; don't keep addressing the same person. Add one clear thought. Avoid formal phrasing and repeating earlier lines. Do not invent evidence or quote catchphrases just to sound recognizable."
+    if obs.channel == "mafia":
+        chat = [e for e in obs.private_messages if e.get("type") == "MAFIA_SPEECH"
+                and e.get("round_number") == obs.round_number]
+        turn = 1 + sum(e.get("agent_id") == obs.agent_id for e in chat)
+        prompt += f"\nPrivate planning turn {turn} of 2. First propose a target; then respond to your teammate and settle your choice. Do not repeat an earlier line."
+        prompt += "\nTonight's exact conversation:\n" + "\n".join(f"{nm(e.get('agent_id'))}: {e.get('text', '')}" for e in chat)
     if feedback:
         prompt += f"\n\nCORRECTION: {feedback}"
     return prompt

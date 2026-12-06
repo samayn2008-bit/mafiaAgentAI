@@ -3,9 +3,10 @@ import asyncio
 import math
 import time
 from collections import Counter
+from itertools import islice
 from pydantic import TypeAdapter
 
-from app.schemas.agent import AgentAction, SpeakAction, VoteAction, InvestigateAction, NightAction
+from app.schemas.agent import AgentAction, SpeakAction, VoteAction, InvestigateAction, NightAction, ProtectAction
 from app.schemas.game import Phase, Role
 from app.orchestration.observation_builder import build_observation
 from app.orchestration.tool_registry import validate_action
@@ -31,7 +32,7 @@ class MockAgent:
             return SpeakAction(agent_id=observation.agent_id, message="Let us compare the public evidence.")
         if target is None:
             raise ValueError("No legal target available")
-        cls = {"vote": VoteAction, "investigate": InvestigateAction, "night_action": NightAction}[kind]
+        cls = {"protect": ProtectAction, "vote": VoteAction, "investigate": InvestigateAction, "night_action": NightAction}[kind]
         return cls(agent_id=observation.agent_id, target_agent_id=target)
 
 
@@ -82,12 +83,17 @@ class Orchestrator:
             mafia = speaking_order(e.state, Role.MAFIA)
             if len(mafia) > 1 and e.config.mafia_discussion_turns_per_player:
                 e.transition(Phase.MAFIA_DISCUSSION)
-                for pass_index, agent_id in discussion_order(
-                        e.state, e.config.mafia_discussion_turns_per_player, Role.MAFIA):
+                for pass_index, agent_id in islice(discussion_order(
+                        e.state, e.config.mafia_discussion_turns_per_player, Role.MAFIA), 3):
                     speak.apply(e, agent_id, await self.request(agent_id), pass_index)
                     if self.night_speech_delay:
                         await asyncio.sleep(self.night_speech_delay)
             e.transition(Phase.NIGHT)
+            from app.orchestration.tools import protect
+            for agent_id in speaking_order(e.state, Role.DOCTOR):
+                protect.apply(e, agent_id, await self.request(agent_id))
+                if self.night_speech_delay:
+                    await asyncio.sleep(self.night_speech_delay)
             for agent_id in speaking_order(e.state, Role.DETECTIVE):
                 investigate.apply(e, agent_id, await self.request(agent_id))
             for agent_id in mafia:
@@ -124,8 +130,8 @@ class Orchestrator:
     async def discuss(self):
         """Agents bid after each utterance; the engine alone grants the floor.
 
-        Wall-clock deadline includes decision latency and reading time. A timed-out
-        utterance cannot be emitted after voting begins. Never overlap speakers.
+        The first six living players get a turn even if generation outlasts the
+        presentation deadline. Never overlap speakers or emit after voting.
         """
         e = self.engine
         loop = asyncio.get_running_loop()
@@ -135,11 +141,12 @@ class Orchestrator:
                                       "deadline": self.discussion_deadline})
         counts = Counter()
         previous = None
+        minimum_speakers = min(6, len(speaking_order(e.state)))
         try:
-            while loop.time() < deadline:
+            while loop.time() < deadline or len(counts) < minimum_speakers:
                 candidates = []
                 for aid in speaking_order(e.state):
-                    if aid == previous or counts[aid] >= 12:
+                    if aid == previous or counts[aid] >= 12 or (len(counts) < minimum_speakers and counts[aid]):
                         continue
                     agent = self.agents[aid]
                     try:
@@ -152,17 +159,17 @@ class Orchestrator:
                     except Exception as exc:
                         e.emit("AGENT_OBSERVATION_FAILED", {"agent_id": aid, "error_type": type(exc).__name__}, "inspector")
                 remaining = deadline - loop.time()
-                if remaining <= 0:
-                    break
                 if not candidates:
-                    await asyncio.sleep(remaining)
+                    if remaining > 0:
+                        await asyncio.sleep(remaining)
                     break
                 _, aid = max(candidates)
                 try:
-                    action = await asyncio.wait_for(self.request(aid), remaining)
+                    # Once time is up, finish the minimum unique turns with the
+                    # normal per-agent timeout instead of dropping a speaker.
+                    action = (await self.request(aid) if len(counts) < minimum_speakers
+                              else await asyncio.wait_for(self.request(aid), remaining))
                 except TimeoutError:
-                    break
-                if loop.time() >= deadline:
                     break
                 speak.apply(e, aid, action, counts[aid])
                 counts[aid] += 1

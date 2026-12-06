@@ -11,6 +11,8 @@ def apply(engine, actor: str, action: VoteAction):
         raise ValueError("Vote handler requires a VoteAction")
     validate_action(engine.state, actor, action)
     engine.claim_action(actor)
+    engine.emit("VOTE_REASON", {"agent_id": actor, "target_agent_id": action.target_agent_id,
+                                "reason": action.reason}, "private", [actor])
     return engine.emit("VOTE_CAST", {"agent_id": actor, "target_agent_id": action.target_agent_id})
 
 

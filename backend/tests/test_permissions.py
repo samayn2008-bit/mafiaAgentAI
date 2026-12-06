@@ -18,7 +18,7 @@ def test_role_phase_matrix(phase, role):
     actor = next(p for p in state.players if p.role == role)
     expected = {Phase.DISCUSSION: ["speak"], Phase.VOTING: ["vote"]}.get(phase, [])
     if phase == Phase.NIGHT:
-        expected = {Role.MAFIA: ["night_action"], Role.DETECTIVE: ["investigate"]}.get(role, [])
+        expected = {Role.MAFIA: ["night_action"], Role.DETECTIVE: ["investigate"], Role.DOCTOR: ["protect"]}.get(role, [])
     if phase == Phase.MAFIA_DISCUSSION:
         expected = ["speak"] if role == Role.MAFIA else []
     assert allowed_actions(state, actor.agent_id) == expected

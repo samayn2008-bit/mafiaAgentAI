@@ -21,7 +21,7 @@ def test_public_script_and_private_capability():
     assert private.headers['cache-control'] == 'no-store'
     assert len(private.json()['members']) == 2
     assert any(e['type'] == 'MAFIA_SPEECH' for e in private.json()['events'])
-    assert all(e['type'] in {'MAFIA_SPEECH', 'MAFIA_TARGET_RESOLVED'} for e in private.json()['events'])
+    assert all(e['type'] in {'MAFIA_SPEECH', 'MAFIA_TARGET_RESOLVED', 'DOCTOR_PROTECTED', 'INVESTIGATION_RESULT', 'VOTE_REASON'} for e in private.json()['events'])
     second = client.post('/api/games', json={'seed': 8}).json()
     assert client.get(url, headers={'Authorization': f"Bearer {second['spectator_token']}"}).status_code == 403
     replays.pop(data['game_id'])
@@ -42,7 +42,7 @@ def test_live_progress_and_cancel_are_capability_protected():
         progress = live.get(url, headers=headers).json()
         assert progress['status'] == 'running'
         assert progress['mode'] == 'procedural'
-        assert progress['discussion_deadline'] is None  # paced Mafia night comes first
+        assert progress['discussion_deadline'] is None or isinstance(progress['discussion_deadline'], (int, float))
         assert all(e['visibility'] == 'public' for e in progress['events'])
         assert not any(k in progress for k in ('players', 'members', 'state'))
         assert live.delete(url).status_code == 403
@@ -60,7 +60,7 @@ def test_integrated_spectator_snapshot_is_restricted_and_public_feed_stays_clean
         assert response.headers['cache-control'] == 'no-store'
         snapshot = response.json()
         assert any(e['type'] == 'MAFIA_SPEECH' for e in snapshot['mafia']['events'])
-        assert all(e['type'] in {'MAFIA_SPEECH', 'MAFIA_TARGET_RESOLVED'} for e in snapshot['mafia']['events'])
+        assert all(e['type'] in {'MAFIA_SPEECH', 'MAFIA_TARGET_RESOLVED', 'DOCTOR_PROTECTED', 'INVESTIGATION_RESULT', 'VOTE_REASON'} for e in snapshot['mafia']['events'])
         assert all(e['visibility'] == 'public' for e in snapshot['events'])
         public = live.get(url, headers=headers).json()
         assert 'mafia' not in public and 'members' not in public

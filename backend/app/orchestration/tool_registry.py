@@ -21,7 +21,7 @@ def allowed_actions(state: GameState, agent_id: str) -> list[str]:
     if state.phase == Phase.MAFIA_DISCUSSION:
         return ["speak"] if player.role == Role.MAFIA else []
     if state.phase == Phase.NIGHT:
-        return {Role.MAFIA: ["night_action"], Role.DETECTIVE: ["investigate"]}.get(player.role, [])
+        return {Role.MAFIA: ["night_action"], Role.DETECTIVE: ["investigate"], Role.DOCTOR: ["protect"]}.get(player.role, [])
     return []
 
 

@@ -43,5 +43,10 @@ def resolve_dawn(engine) -> str:
     if len(choices) != 1:
         raise ValueError("Expected one resolved Mafia target")
     target = choices[0].payload["target_agent_id"]
+    protected = any(e.type == "DOCTOR_PROTECTED" and e.round_number == engine.state.round_number
+                    and e.payload["target_agent_id"] == target for e in engine.events)
+    if protected:
+        engine.emit("NIGHT_SURVIVED", {})
+        return target
     engine.eliminate(target, "night")
     return target

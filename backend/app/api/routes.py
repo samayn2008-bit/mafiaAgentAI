@@ -1,7 +1,7 @@
 """In-memory live spectator games. Only filtered events leave the server."""
 import asyncio
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import logging
 import os
 import secrets
@@ -35,18 +35,23 @@ class Replay:
     mode: str = 'procedural'
     status: str = 'running'
     task: asyncio.Task | None = None
+    audio: dict = field(default_factory=dict)
+    audio_locks: dict = field(default_factory=dict)
 
     def public(self):
         e = self.orchestrator.engine
-        return {'game_id': e.state.game_id, 'seed': e.config.seed, 'cast': self.cast,
+        return {'rules_version': 'doctor-police-v1', 'game_id': e.state.game_id, 'seed': e.config.seed, 'cast': self.cast,
                 'mode': self.mode, 'status': self.status,
+                'model_fallbacks': sum(getattr(getattr(a, 'engine', None), 'stats', None).fallbacks
+                                       for a in self.orchestrator.agents.values()
+                                       if getattr(getattr(a, 'engine', None), 'stats', None) is not None),
                 'discussion_deadline': self.orchestrator.discussion_deadline,
                 'events': [x.model_dump(mode='json') for x in visible_events(e.events)]}
 
     def private(self):
         return {'members': self.members, 'events': [e.model_dump(mode='json')
                 for e in self.orchestrator.engine.events
-                if e.type in {'MAFIA_SPEECH', 'MAFIA_TARGET_RESOLVED'}]}
+                if e.type in {'MAFIA_SPEECH', 'MAFIA_TARGET_RESOLVED', 'DOCTOR_PROTECTED', 'INVESTIGATION_RESULT', 'VOTE_REASON'}]}
 
 
 replays: OrderedDict[str, Replay] = OrderedDict()
@@ -94,7 +99,7 @@ async def create_game(body: CreateGame, response: Response):
     cast = [{'agent_id': aid, 'name': a.display_name} for aid, a in agents.items()]
     mafia = [{'agent_id': p.agent_id, 'name': agents[p.agent_id].display_name, 'label': f'Mafia {i + 1}'}
              for i, p in enumerate(p for p in engine.state.players if p.role == Role.MAFIA)]
-    replay = Replay(secrets.token_urlsafe(32), Orchestrator(engine, agents, night_speech_delay=3), cast, mafia,
+    replay = Replay(secrets.token_urlsafe(32), Orchestrator(engine, agents), cast, mafia,
                     mode='model' if provider != 'mock' else 'procedural')
     replays[game_id] = replay
     replay.task = asyncio.create_task(play(replay))
@@ -126,6 +131,27 @@ async def spectator_progress(game_id: str, response: Response, authorization: st
 @router.get('/{game_id}/mafia')
 async def mafia_script(game_id: str, response: Response, authorization: str | None = Header(default=None)):
     return authorized(game_id, authorization, response).private()
+
+
+@router.post('/{game_id}/audio/{event_id}')
+async def speech_audio(game_id: str, event_id: int, response: Response, authorization: str | None = Header(default=None)):
+    from app.services.voice import event_audio, synthesize
+    replay = authorized(game_id, authorization, response)
+    event = next((e for e in replay.orchestrator.engine.events if e.event_id == event_id), None)
+    allowed_private = {'MAFIA_SPEECH', 'MAFIA_TARGET_RESOLVED', 'DOCTOR_PROTECTED', 'INVESTIGATION_RESULT'}
+    if event is None or not (event.visibility == 'public' or event.type in allowed_private and event.visibility == 'private'):
+        raise HTTPException(404, 'Audio event not found.')
+    voice, text = event_audio(event, replay.cast)
+    if not text:
+        raise HTTPException(404, 'This event has no spoken audio.')
+    lock = replay.audio_locks.setdefault(event_id, asyncio.Lock())
+    async with lock:
+        if event_id not in replay.audio:
+            try:
+                replay.audio[event_id] = await synthesize(voice, text)
+            except (ValueError, RuntimeError) as exc:
+                raise HTTPException(503, str(exc)) from exc
+    return Response(replay.audio[event_id], media_type='audio/mpeg', headers={'Cache-Control': 'no-store'})
 
 
 @router.delete('/{game_id}')
