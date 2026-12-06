@@ -1,9 +1,12 @@
 import { lazy, Suspense, useState } from 'react';
 import WelcomeScreen from './components/WelcomeScreen';
+import CharacterLobby from './components/CharacterLobby';
 import "./style.css";
-const GamePreview = lazy(() => import('./GamePreview'));
+const GamePreview = lazy(() => import('./GameScript'));
 export default function App() {
-  const [started, setStarted] = useState(false);
-  if (!started) return <WelcomeScreen onStart={() => { setStarted(true); window.scrollTo(0, 0); }} />;
-  return <Suspense fallback={<div className="welcome-loading" role="status">Entering the table…</div>}><GamePreview onBack={() => { setStarted(false); window.scrollTo(0, 0); }} /></Suspense>;
+  const [screen, setScreen] = useState<'welcome' | 'characters' | 'game'>('welcome');
+  const navigate = (next: typeof screen) => { setScreen(next); window.scrollTo(0, 0); };
+  if (screen === 'welcome') return <WelcomeScreen onStart={() => navigate('characters')} />;
+  if (screen === 'characters') return <CharacterLobby onBack={() => navigate('welcome')} onStart={() => navigate('game')} />;
+  return <Suspense fallback={<div className="welcome-loading" role="status">Entering the table…</div>}><GamePreview onBack={() => navigate('characters')} /></Suspense>;
 }

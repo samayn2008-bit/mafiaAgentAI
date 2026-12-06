@@ -9,13 +9,26 @@ export const players = [
   {name:'Juno',color:'#c4a45e',trait:'The diplomat'}, {name:'Knox',color:'#ae716b',trait:'The challenger'},
   {name:'Nova',color:'#6a9a99',trait:'The analyst'}, {name:'Otto',color:'#8b89ac',trait:'The storyteller'},
 ];
-function Camera({ speaker, focus }: {speaker:number; focus:boolean}) {
-  const target = useRef(new Vector3());
+function Camera({ speaker, focus, count }: {speaker:number; focus:boolean;count:number}) {
+  const target = useRef(new Vector3(0, .5, 0));
+  const orbit = useRef(Math.atan2(8, 10));
+  const lastSpeaker = useRef(-1);
+  const desired = useRef(new Vector3());
+  const lookAt = useRef(new Vector3());
   useFrame(({camera},delta) => {
-    const angle=speaker*Math.PI/4;
-    const desired=focus ? new Vector3(Math.sin(angle)*7.8,5.8,Math.cos(angle)*7.8) : new Vector3(8,9,10);
-    camera.position.lerp(desired,1-Math.exp(-delta*2));
-    target.current.lerp(focus ? new Vector3(Math.sin(angle),1,Math.cos(angle)) : new Vector3(0,.5,0),1-Math.exp(-delta*2));
+    if (speaker >= 0) lastSpeaker.current = speaker;
+    const following = focus && lastSpeaker.current >= 0;
+    const seatAngle = Math.max(0,lastSpeaker.current) * Math.PI * 2 / count;
+    // Look across the table toward the speaker's face, rather than over their back.
+    const destination = following ? seatAngle + Math.PI + .18 : Math.atan2(8, 10);
+    const difference = Math.atan2(Math.sin(destination - orbit.current), Math.cos(destination - orbit.current));
+    const ease = 1 - Math.exp(-Math.min(delta, .1) * 2.4);
+    orbit.current += difference * ease;
+    const radius = following ? 8 : Math.hypot(8, 10);
+    desired.current.set(Math.sin(orbit.current) * radius, following ? 4.8 : 9, Math.cos(orbit.current) * radius);
+    camera.position.lerp(desired.current, ease);
+    lookAt.current.set(following ? Math.sin(seatAngle) * 2.7 : 0, following ? 1.35 : .5, following ? Math.cos(seatAngle) * 2.7 : 0);
+    target.current.lerp(lookAt.current, ease);
     camera.lookAt(target.current);
   });
   return null;
@@ -23,18 +36,19 @@ function Camera({ speaker, focus }: {speaker:number; focus:boolean}) {
 class SceneBoundary extends Component<{children:ReactNode}, {failed:boolean}> {
   state={failed:false};
   static getDerivedStateFromError(){return {failed:true};}
-  render(){return this.state.failed ? <div className="scene-fallback">3D rendering is unavailable in this browser. Try a browser with WebGL enabled. You can still explore the mock event controls.</div> : this.props.children;}
+  render(){return this.state.failed ? <div className="scene-fallback">3D rendering is unavailable. The transcript and player status still follow playback.</div> : this.props.children;}
 }
-export default function MafiaScene({speaker,night,voting,focus}:{speaker:number;night:boolean;voting:boolean;focus:boolean}) {
+type Seat = {name:string;color:string;alive?:boolean;muted?:boolean;voting?:boolean};
+export default function MafiaScene({speaker,night,voting,focus,cast=players,privateView=false}:{speaker:number;night:boolean;voting:boolean;focus:boolean;cast?:Seat[];privateView?:boolean}) {
   return <SceneBoundary><Canvas gl={{ alpha: true }} shadows dpr={[1,1.75]} camera={{position:[8,9,10],fov:43}} fallback={<div className="scene-fallback">Enable WebGL to see the 3D table.</div>}>
         <ambientLight intensity={night ? .5 : 1.2}/>
     <hemisphereLight args={['#b5c9e4','#4d3e30',night ? .7 : 1.3]}/>
-    <spotLight position={[0,9,0]} angle={.68} penumbra={.7} intensity={night ? 100 : 180} color="#ffe2b0" castShadow shadow-mapSize={[1024,1024]}/>
+    <spotLight position={[0,9,0]} angle={.68} penumbra={.7} intensity={night ? 100 : 180} color={privateView ? '#ff6178' : '#ffe2b0'} castShadow shadow-mapSize={[1024,1024]}/>
     <pointLight position={[-5,3,-4]} color="#719fd5" intensity={night ? 18 : 8}/>
     <Suspense fallback={null}>
       <MafiaTable/>
-      {players.map((p,i)=><Character3D key={p.name} index={i} color={p.color} speaking={speaker===i} voting={voting} night={night}/>)}
-      <Camera speaker={speaker} focus={focus}/>
+      {cast.map((p,i)=><Character3D key={i} index={i} count={cast.length} color={p.color} speaking={speaker===i} voting={p.voting ?? voting} night={night} alive={p.alive} muted={p.muted} privateView={privateView}/>)}
+      <Camera speaker={speaker} focus={focus} count={cast.length}/>
     </Suspense>
   </Canvas></SceneBoundary>;
 }

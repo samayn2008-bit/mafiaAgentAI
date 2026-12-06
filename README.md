@@ -18,7 +18,13 @@ cd frontend
 npm install
 npm run dev
 ```
-`npm run build` checks TypeScript and builds the frontend. Open the local URL printed by Vite (usually http://localhost:5173) to explore the responsive 3D eight-seat table. Select a character, pause/advance mock dialogue, switch camera modes, or try Day, Night and Mock vote. No backend or API key is required. Dialogue and votes are demonstrations; live agents, Inspector and recorded backend replay integration remain pending.
+`npm run dev` starts both the Python backend and Vite; install the backend dependencies above once first. Open the local URL printed by Vite (usually http://127.0.0.1:5173). Start Game opens the table and live round-by-round transcript, with an optional private Mafia view. Procedural agents need no model API key. `npm run build` checks TypeScript and builds the frontend.
+
+To use Gemini-generated dialogue, install the optional client with `.venv/bin/python -m pip install -e './backend[gemini]'`, then export `MODEL_PROVIDER=gemini`, `MODEL_API_KEY` and `MODEL_NAME` in the same terminal before running `cd frontend && npm run dev`. The key stays in your shell environment and is never sent to the frontend. Leave `MODEL_PROVIDER` unset for the offline procedural mode.
 
 ## Working together
 Review the proposed contracts together before integration. Use separate feature branches and peer-reviewed PRs. Keep keys in backend/.env (ignored); .env.example documents optional provider fields. No provider is integrated yet. Never commit restricted game logs. See AGENTS.md for operational boundaries.
+
+### One-command local development
+
+From `frontend`, run `npm run dev` to start both the backend and frontend. The launcher waits for backend readiness and Ctrl+C stops both servers. It uses the root `.venv` described above; no model API key is needed for procedural games. Restart the command after backend code changes. Use `npm run dev:frontend` only if you are managing the backend separately.
