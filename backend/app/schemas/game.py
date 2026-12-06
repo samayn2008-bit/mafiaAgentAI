@@ -37,7 +37,7 @@ class GameConfig(BaseModel):
     tie_rule: str = "lowest_agent_id"
     reveal_role_on_elimination: bool = False
     reactive_discussion: bool = False
-    discussion_seconds: float = Field(default=30, gt=0, le=60)
+    discussion_seconds: float = Field(default=40, gt=0, le=60)
     discussion_turns_per_player: int = Field(default=1, ge=1, le=5)
     mafia_discussion_turns_per_player: int = Field(default=2, ge=0, le=3)
     night_action_order: list[str] = Field(default_factory=lambda: ["investigate", "mafia_kill"])

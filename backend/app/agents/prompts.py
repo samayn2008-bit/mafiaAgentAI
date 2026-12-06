@@ -94,7 +94,7 @@ YOUR PLAN THIS TURN (already decided by your own strategy; follow it):
 - Length: one or two short sentences, at most {min(directive.max_words, 25)} words."""
     if directive.kind == 'answer' and directive.extra.get('suspect_id'):
         prompt += f"\nGive {nm(directive.target_id)} a direct answer: your current suspect is {nm(directive.extra['suspect_id'])}. Explain your uncertainty honestly and refer to actual observed discussion if available."
-    prompt += "\nBe brief and conversational, like people talking to each other, with natural contractions and first names. Respond to the last relevant point and include other players' relevant views when useful. Make room for the other players; don't keep addressing the same person. Add one clear thought. Avoid formal phrasing and repeating earlier lines. Do not invent evidence or quote catchphrases just to sound recognizable."
+    prompt += "\nBe brief and conversational, like people talking to each other, with natural contractions and first names. Respond to the last relevant point and include other players' relevant views when useful. Consider publicly revealed roles of eliminated players and past votes when they matter to your plan. Make room for the other players; don't keep addressing the same person. Add one clear thought. Avoid formal phrasing and repeating earlier lines. Do not invent evidence or quote catchphrases just to sound recognizable."
     if obs.channel == "mafia":
         chat = [e for e in obs.private_messages if e.get("type") == "MAFIA_SPEECH"
                 and e.get("round_number") == obs.round_number]

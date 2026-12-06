@@ -23,12 +23,14 @@ def event_audio(event, cast):
     if kind in {'DOCTOR_PROTECTED', 'INVESTIGATION_RESULT'}:
         return VOICES.get(name(p.get('agent_id')), NARRATOR), p.get('reason', '')
     cues = {'GAME_STARTED': 'Shhh... everyone is sleeping.',
-            'DISCUSSION_STARTED': f"Talk it out. You have {p.get('duration_seconds', 30):g} seconds, then everyone votes.",
+            'DISCUSSION_STARTED': f"Talk it out. You have {p.get('duration_seconds', 40):g} seconds, then everyone votes.",
             'DISCUSSION_ENDED': 'Time is up. Everyone, vote.',
             'NIGHT_SURVIVED': 'Morning is here. Nobody was lost during the night.'}
     if kind == 'PHASE_CHANGED':
         cues[kind] = {'night': 'The town stays asleep. Night actions are underway.', 'dawn_announcement': 'Everyone, open your eyes. Morning is here.', 'voting': 'Everyone, cast your vote.', 'vote_resolution': 'The votes are in.', 'day_discussion': 'Everyone can speak now.'}.get(p.get('phase'), 'The game continues.')
-    elif kind == 'PLAYER_ELIMINATED': cues[kind] = f"{name(p.get('agent_id'))} has been eliminated."
+    elif kind == 'PLAYER_ELIMINATED':
+        role = {'mafia': 'Mafia', 'citizen': 'a Citizen', 'detective': 'the Police Officer', 'doctor': 'the Doctor'}.get(p.get('role'))
+        cues[kind] = f"{name(p.get('agent_id'))} has been eliminated." + (f" They were {role}." if role else '')
     elif kind == 'MAFIA_TARGET_RESOLVED': cues[kind] = f"The Mafia chose {name(p.get('target_agent_id'))}. Mafia, close your eyes."
     elif kind == 'VOTE_CAST': cues[kind] = f"{name(p.get('agent_id'))} votes for {name(p.get('target_agent_id'))}."
     elif kind == 'GAME_ENDED': cues[kind] = 'The town survives.' if p.get('winner') == 'town' else 'The Mafia takes control.'

@@ -85,7 +85,8 @@ async def create_game(body: CreateGame, response: Response):
             raise HTTPException(429, 'Too many active games. Finish or cancel a game first.')
         del replays[finished]
     game_id = uuid4().hex
-    engine = GameEngine(game_id, GameConfig.for_players(body.players, seed=body.seed, reactive_discussion=True))
+    engine = GameEngine(game_id, GameConfig.for_players(body.players, seed=body.seed, reactive_discussion=True,
+                                                        reveal_role_on_elimination=True))
     provider = os.getenv('MODEL_PROVIDER', '').strip().lower() or 'mock'
     try:
         llm = make_llm_client(provider)
