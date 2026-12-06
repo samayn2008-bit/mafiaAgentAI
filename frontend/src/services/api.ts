@@ -1,10 +1,10 @@
 export type ScriptEvent = {
   event_id: number; round_number: number; type: string; phase: string;
-  payload: { agent_id?: string; target_agent_id?: string; text?: string; reason?: string;
+  payload: { is_mafia?: boolean; agent_id?: string; target_agent_id?: string; text?: string; reason?: string;
     duration_seconds?: number; deadline?: number; phase?: string; winner?: string; eliminated_agent_id?: string; tally?: Record<string, number> };
 };
 export type CastMember = { agent_id: string; name: string };
-export type GameScript = { game_id: string; seed: number; cast: CastMember[]; mode: string;
+export type GameScript = { game_id: string; seed: number; cast: CastMember[]; mode: string; model_fallbacks?: number;
   status: "running" | "completed" | "failed" | "cancelled"; discussion_deadline: number | null;
   events: ScriptEvent[]; spectator_token: string };
 export type MafiaScript = { members: (CastMember & { label: string })[]; events: ScriptEvent[] };
@@ -19,9 +19,14 @@ async function request<T>(url: string, init: RequestInit): Promise<T> {
   }
   return response.json();
 }
-export function createGame(seed: number, signal: AbortSignal) {
-  return request<GameScript>('/api/games', { method: 'POST', signal,
+export async function createGame(seed: number, signal: AbortSignal) {
+  const game = await request<GameScript & { rules_version?: string }>('/api/games', { method: 'POST', signal,
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ players: 8, seed }) });
+  if (game.rules_version !== 'doctor-police-v1') {
+    await cancelGame(game);
+    throw new Error('The backend is running older rules without Doctor/Police night turns. Stop npm run dev, restart it, then start a new game.');
+  }
+  return game;
 }
 export function fetchMafia(game: GameScript, signal: AbortSignal) {
   return request<MafiaScript>(`/api/games/${game.game_id}/mafia`, {

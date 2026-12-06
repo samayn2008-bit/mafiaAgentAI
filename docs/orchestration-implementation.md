@@ -23,8 +23,8 @@ For hosted dialogue, use the existing Gemini or Anthropic adapter with its SDK i
 
 ## Rules
 
-- Five players: one Mafia, one Detective, three Citizens. Eight players: two Mafia, one Detective, five Citizens.
-- Night first. If more than one Mafia survives, a bounded private planning phase occurs before night actions. `mafia_discussion_turns_per_player` defaults to one and can be zero to disable it.
+- Five players: one Mafia, one Detective, three Citizens. Eight players: two Mafia, one Police (internal `detective` role), one Doctor, four Citizens.
+- Night first. If more than one Mafia survives, a bounded private planning phase occurs before night actions. `mafia_discussion_turns_per_player` defaults to two, with a cap of three lines total, and can be zero to disable it.
 - Each Mafia proposes a target through private speech. The agent's policy considers this round's teammate proposals according to its loyalty trait. Each Mafia then submits its own night choice. Choices stay private to their author until resolved; only the team sees the collective result.
 - Highest Mafia vote count wins; ties use seeded random choice. Exactly one night kill is applied at dawn.
 - The Detective investigates before the night kill, including on a night when the Detective is killed. Only that Detective receives the result.
@@ -138,3 +138,11 @@ Validation: 122 backend tests pass; 10 direct timeline assertions cover merge or
 ### Gemini provider mode
 
 The browser API now selects its agent client from `MODEL_PROVIDER`. The default empty value remains the no-model procedural mode. With `MODEL_PROVIDER=gemini`, the route constructs the existing `GeminiClient`, disables procedural speech, and labels the game `model`; the deterministic planner, action schemas, privacy filters and engine still remain authoritative. Install the optional `gemini` extra and export `MODEL_API_KEY`, `MODEL_NAME` and `MODEL_PROVIDER` before launching the combined frontend command. A missing SDK/key returns a clear 503 response rather than silently presenting a procedural game. Never put the key in frontend code, API requests from the browser, Git, or documentation.
+
+Doctor integration: night presentation is Mafia discussion, Doctor protection, Police investigation, then dawn. Doctor may protect another living player, including the same target on successive nights. A matching Mafia target survives; public dawn only announces nobody died. Doctor/Police choices and short policy reasons are private actor events, included only in the token-authorized spectator feed (the existing `mafia.events` envelope now also carries these night events). Public replays exclude them. The italic text is a short authored policy explanation, not generated internal model reasoning.
+
+Shared/P1 contract review: new `doctor` role and `ProtectAction`, optional investigation reason, `DOCTOR_PROTECTED` private event and `NIGHT_SURVIVED` public event. Police retains the internal `detective` identifier for compatibility.
+
+### Discussion participation and vote explanations
+
+The live discussion aims for six distinct living speakers, or all living players when fewer than six remain. The 30-second duration remains the displayed replay limit; the backend can run longer while collecting the minimum turns. Each agent request retains its timeout and can fall back if the model is unavailable. Additional turns only occur while the deadline has not expired. The Gemini quota limiter still applies. For shared contract review: `VoteAction.reason` carries a bounded policy explanation, stored in a private `VOTE_REASON` event for the voter; the creator-authorized spectator feed includes it for the vote tooltip. The public vote event and public replay do not include the reason. This is a concise explanation of programmed scoring factors, not a model's hidden chain of thought. The explanation is not sent to speech synthesis.

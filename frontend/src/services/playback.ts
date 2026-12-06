@@ -2,7 +2,7 @@ import type { ScriptEvent } from './api';
 
 /** Rebuild from the event prefix so seeking backward never retains future state. */
 export function tableAt(events: ScriptEvent[], round: number, position: number, privateView = false) {
-  const currentRound = events.filter(e => e.round_number === round && e.type !== 'GAME_STARTED');
+  const currentRound = events.filter(e => e.round_number === round);
   const prefix = events.filter(e => e.round_number < round).concat(privateView ? [] : currentRound.slice(0, position));
   const eliminated = new Set<string>();
   const votes: Record<string, number> = {};
@@ -21,5 +21,5 @@ export function tableAt(events: ScriptEvent[], round: number, position: number, 
 /** Merge only the creator-authorized Mafia feed; never add it to public API data. */
 export function spectatorTimeline(publicEvents: ScriptEvent[], mafiaEvents: ScriptEvent[]) {
   return [...new Map([...publicEvents, ...mafiaEvents].map(e => [e.event_id, e])).values()]
-    .filter(e => e.type !== 'GAME_STARTED').sort((a, b) => a.event_id - b.event_id);
+    .filter(e => e.type !== 'VOTE_REASON').sort((a, b) => a.event_id - b.event_id);
 }

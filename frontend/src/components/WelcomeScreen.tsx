@@ -46,7 +46,7 @@ export default function WelcomeScreen({ onStart }: { onStart: () => void }) {
     <div className="welcome-shade" aria-hidden="true" />
     <header className="welcome-header"><span className="welcome-wordmark">AI MAFIA</span><span className="welcome-edition">A MULTI-AGENT EXPERIMENT</span></header>
     <section className="welcome-title"><p>FIVE MINDS. ONE SYSTEM.</p><h1>AI MAFIA</h1><span>Enter the maze. Trust no one.</span></section>
-    <section className="welcome-action"><p className="welcome-invitation">FOLLOW THE SIGNAL</p><button className="start-game" onClick={onStart}>START GAME <span aria-hidden="true">⟶</span></button><p className="welcome-disclosure">Move your cursor to shift the light</p></section>
+    <section className="welcome-action"><button className="start-game" onClick={onStart}>START GAME <span aria-hidden="true">⟶</span></button></section>
     <footer className="welcome-footer"><span>IEEE ML / AI CLUB</span><span>TRUST IS A HUMAN WEAKNESS.</span></footer>
   </main>;
 }

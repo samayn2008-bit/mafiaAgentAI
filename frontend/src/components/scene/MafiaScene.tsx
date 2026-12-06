@@ -39,15 +39,15 @@ class SceneBoundary extends Component<{children:ReactNode}, {failed:boolean}> {
   render(){return this.state.failed ? <div className="scene-fallback">3D rendering is unavailable. The transcript and player status still follow playback.</div> : this.props.children;}
 }
 type Seat = {name:string;color:string;alive?:boolean;muted?:boolean;voting?:boolean};
-export default function MafiaScene({speaker,night,voting,focus,cast=players,privateView=false}:{speaker:number;night:boolean;voting:boolean;focus:boolean;cast?:Seat[];privateView?:boolean}) {
+export default function MafiaScene({speaker,night,voting,focus,cast=players,privateView=false,roleColor}:{speaker:number;night:boolean;voting:boolean;focus:boolean;cast?:Seat[];privateView?:boolean;roleColor?:string}) {
   return <SceneBoundary><Canvas gl={{ alpha: true }} shadows dpr={[1,1.75]} camera={{position:[8,9,10],fov:43}} fallback={<div className="scene-fallback">Enable WebGL to see the 3D table.</div>}>
         <ambientLight intensity={night ? .5 : 1.2}/>
     <hemisphereLight args={['#b5c9e4','#4d3e30',night ? .7 : 1.3]}/>
-    <spotLight position={[0,9,0]} angle={.68} penumbra={.7} intensity={night ? 100 : 180} color={privateView ? '#ff6178' : '#ffe2b0'} castShadow shadow-mapSize={[1024,1024]}/>
+    <spotLight position={[0,9,0]} angle={.68} penumbra={.7} intensity={night ? 100 : 180} color={roleColor ?? (privateView ? '#ff6178' : '#ffe2b0')} castShadow shadow-mapSize={[1024,1024]}/>
     <pointLight position={[-5,3,-4]} color="#719fd5" intensity={night ? 18 : 8}/>
     <Suspense fallback={null}>
       <MafiaTable/>
-      {cast.map((p,i)=><Character3D key={i} index={i} count={cast.length} color={p.color} speaking={speaker===i} voting={p.voting ?? voting} night={night} alive={p.alive} muted={p.muted} privateView={privateView}/>)}
+      {cast.map((p,i)=><Character3D key={i} index={i} count={cast.length} color={p.color} speaking={speaker===i} voting={p.voting ?? voting} night={night} alive={p.alive} muted={p.muted} privateView={privateView} roleColor={roleColor}/>)}
       <Camera speaker={speaker} focus={focus} count={cast.length}/>
     </Suspense>
   </Canvas></SceneBoundary>;
