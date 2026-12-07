@@ -44,6 +44,21 @@ class GameEngine:
         self._run_claimed = False
         self.emit("GAME_STARTED", {"player_ids": [p.agent_id for p in self.state.players]})
 
+    def assign_mafia(self, agent_ids: list[str]) -> None:
+        """Assign selected Mafia before the game starts; shuffle the remaining roles."""
+        expected = sum(role == Role.MAFIA for role in self.config.roles)
+        valid_ids = {p.agent_id for p in self.state.players}
+        if self._run_claimed or self.state.phase != Phase.SETUP or len(self.events) != 1:
+            raise ValueError("Roles can only be selected before the game starts")
+        if len(agent_ids) != expected or len(set(agent_ids)) != expected or not set(agent_ids) <= valid_ids:
+            raise ValueError(f"Choose exactly {expected} distinct players from the cast")
+        other_roles = [role for role in self.config.roles if role != Role.MAFIA]
+        random.Random(f'{self.config.seed}|selected-mafia').shuffle(other_roles)
+        remaining = iter(other_roles)
+        selected = set(agent_ids)
+        for player in self.state.players:
+            player.role = Role.MAFIA if player.agent_id in selected else next(remaining)
+
     def emit(self, kind, payload, visibility="public", audience=None):
         recipients = list(dict.fromkeys(audience or []))
         if kind in self._private_events and visibility != "private":

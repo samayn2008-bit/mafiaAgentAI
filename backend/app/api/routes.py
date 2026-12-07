@@ -24,6 +24,7 @@ class CreateGame(BaseModel):
     model_config = ConfigDict(extra='forbid')
     players: Literal[5, 8] = 8
     seed: int = Field(default=7, ge=0, le=2**31 - 1)
+    mafia_persona_ids: list[str] | None = Field(default=None, min_length=2, max_length=2)
 
 
 @dataclass
@@ -93,6 +94,13 @@ async def create_game(body: CreateGame, response: Response):
     except (LLMError, ValueError) as exc:
         raise HTTPException(503, f'Configured model provider is unavailable: {exc}') from exc
     agents = create_agents([p.agent_id for p in engine.state.players], llm=llm, seed=body.seed)
+    if body.mafia_persona_ids is not None:
+        if body.players != 8 or len(set(body.mafia_persona_ids)) != 2:
+            raise HTTPException(422, 'Choose two different Mafia characters for an eight-player game.')
+        selected = [aid for aid, agent in agents.items() if agent.personality.persona_id in body.mafia_persona_ids]
+        if len(selected) != 2:
+            raise HTTPException(422, 'Both Mafia choices must be in the current cast.')
+        engine.assign_mafia(selected)
     for agent in agents.values():
         # Mock remains the default offline mode. Configured providers verbalize
         # each strategy decision through their model adapter.
