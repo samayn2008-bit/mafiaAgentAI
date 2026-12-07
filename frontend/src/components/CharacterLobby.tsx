@@ -31,7 +31,7 @@ export default function CharacterLobby({ onBack, onStart }: { onBack: () => void
   const person = cast[selected];
   const colors = ['#eab86a', '#7bc3ae', '#8eacdb', '#b19bea', '#e48c79', '#ee7890', '#a6bf78', '#ce9ed9'];
   return <main className="character-lobby" style={{ '--persona-color': colors[selected] } as CSSProperties}>
-    <header className="lobby-header"><button onClick={onBack} aria-label="Back to welcome"><img src="/images/mnm-logo.png" alt="MNM" /></button><span>THE CAST</span></header>
+    <header className="lobby-header"><button onClick={onBack} aria-label="Back to welcome"><img src="/images/tlt-logo.png" alt="TLT" /></button><span>THE CAST</span></header>
     <div className="lobby-title"><h1>Meet the cast.</h1><span>Explore the characters, then choose two Mafia or let the game pick.</span></div>
     <div className="lobby-layout">
       <section className="persona-grid" aria-label="Explore characters">{cast.map((p, i) => <button key={p.persona_id} className={`persona-card ${selected === i ? 'is-selected' : ''}`} style={{ '--card-color': colors[i] } as CSSProperties} aria-pressed={selected === i} aria-controls="persona-details" onClick={() => { setSelected(i); setOpenTrait(null); }}>

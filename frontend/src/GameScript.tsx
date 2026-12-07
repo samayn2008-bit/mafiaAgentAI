@@ -217,7 +217,7 @@ export default function GameScript({ onBack, mafiaChoices }: { onBack: () => voi
 
   return <main ref={rootRef} className={`script-screen ${privateView ? 'script-private' : ''}`}>
     <div className="game-maze" aria-hidden="true"><div className="maze-blue"/><div className="maze-horizontal"/><div className="maze-red"/></div>
-    <header className="script-header"><button className="script-logo" onClick={onBack} aria-label="Return to characters"><img src="/images/mnm-logo.png" alt="MNM"/></button><strong>Round {round}</strong><span className="compact-phase">{phaseNames[currentPhase]}</span><button className="new-game-button" onClick={() => setSeed(newSeed())}>New game</button></header>
+    <header className="script-header"><button className="script-logo" onClick={onBack} aria-label="Return to characters"><img src="/images/tlt-logo.png" alt="TLT"/></button><strong>Round {round}</strong><span className="compact-phase">{phaseNames[currentPhase]}</span><button className="new-game-button" onClick={() => setSeed(newSeed())}>New game</button></header>
     {!game ? <section className="script-loading" role={error ? 'alert' : 'status'}><h1>{error ? 'The table is waiting.' : 'Gathering the characters…'}</h1><p>{error || 'Pull up a chair. The game is about to start.'}</p>{error && <><p>Run npm run dev in the frontend folder, then try again.</p><button onClick={() => setRetry(n => n + 1)}>Try again</button></>}</section> : <>
       <div className="script-layout split-layout">
       <div className="split-table-pane"><div className="split-table-heading"><span>{privateView ? 'ONLY THE MAFIA IS AWAKE' : 'THE TABLE'}</span><div className="table-view-controls">
