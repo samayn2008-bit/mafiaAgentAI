@@ -7,7 +7,7 @@ import { useMaze } from './components/useMaze';
 const phaseNames: Record<string, string> = { mafia_discussion: 'Only the Mafia is awake', night: 'Night falls', dawn_announcement: 'Dawn', day_discussion: 'The discussion', voting: 'The vote', vote_resolution: 'The verdict', game_ended: 'Game over' };
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
 
-export default function GameScript({ onBack }: { onBack: () => void }) {
+export default function GameScript({ onBack, mafiaChoices }: { onBack: () => void; mafiaChoices: string[] }) {
   const rootRef = useRef<HTMLElement>(null);
   useMaze(rootRef);
   const [live, setLive] = useState(false);
@@ -45,7 +45,7 @@ export default function GameScript({ onBack }: { onBack: () => void }) {
     for (const url of audioUrls.current) URL.revokeObjectURL(url); audioUrls.current.clear();
     setRound(1); setShown(1); setLive(false); setConnectionError('');
     let created: Script | null = null;
-    createGame(seed, new AbortController().signal).then(value => {
+    createGame(seed, new AbortController().signal, mafiaChoices).then(value => {
       created = value;
       if (controller.signal.aborted) void cancelGame(value);
       else setGame(value);

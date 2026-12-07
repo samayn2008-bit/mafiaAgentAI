@@ -25,3 +25,6 @@
 .trait-help button{font-family:'Avenir Next',Avenir,sans-serif;font-weight:600}
 .lobby-footer strong{font-weight:800;letter-spacing:-.02em}.character-lobby .lobby-start{font-family:'Avenir Next',Avenir,sans-serif;font-weight:800!important;letter-spacing:.015em}
 @media(max-width:480px){.lobby-title h1{font-size:clamp(44px,13vw,68px)}.persona-details h2{font-size:38px}}
+
+.mafia-selection{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:20px 0 4px;padding:14px;border:1px solid #b9686b55;border-radius:10px;background:#651e2a1a}.mafia-selection>div{flex:1 1 120px}.mafia-selection strong,.mafia-selection span{display:block}.mafia-selection strong{font-size:13px;color:#f0e4dc}.mafia-selection span{margin-top:4px;font-size:11px;color:#bfaeb0}.character-lobby .mafia-selection button{padding:9px 12px;border:1px solid #c87980;background:#4b1b25;color:#ffe7e9;border-radius:7px;font-size:12px;font-weight:700}.character-lobby .mafia-selection button[aria-pressed=true]{background:#9a3d4c}.character-lobby .mafia-selection .mafia-random{border-color:#ffffff30;background:transparent;color:#c5b7b6}.character-lobby .mafia-selection button:disabled,.character-lobby .lobby-start:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.character-lobby .lobby-start{justify-content:center}

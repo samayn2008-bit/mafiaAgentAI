@@ -19,9 +19,9 @@ async function request<T>(url: string, init: RequestInit): Promise<T> {
   }
   return response.json();
 }
-export async function createGame(seed: number, signal: AbortSignal) {
+export async function createGame(seed: number, signal: AbortSignal, mafiaPersonaIds: string[] = []) {
   const game = await request<GameScript & { rules_version?: string }>('/api/games', { method: 'POST', signal,
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ players: 8, seed }) });
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ players: 8, seed, ...(mafiaPersonaIds.length ? { mafia_persona_ids: mafiaPersonaIds } : {}) }) });
   if (game.rules_version !== 'doctor-police-v1') {
     await cancelGame(game);
     throw new Error('The backend is running older rules without Doctor/Police night turns. Stop npm run dev, restart it, then start a new game.');
