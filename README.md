@@ -1,30 +1,44 @@
 # AI Mafia
-Two-person autonomous Mafia project. Person 1 owns agent intelligence; Person 2 owns orchestration. See [architecture](docs/architecture.md), [project context](docs/context.md), and [milestones](docs/milestones.md).
 
-## Backend
-From repository root:
+AI Mafia is a spectator game: eight characters with different personalities play Mafia while you watch the table and follow the round-by-round script.
+
+## Clone and start
+
+You need Git, Python 3, and Node.js with npm installed.
+
 ```sh
+git clone https://github.com/AlDanial/ai-mafia.git
+cd ai-mafia
 python3 -m venv .venv
 .venv/bin/python -m pip install -e './backend[dev]'
-cd backend
-../.venv/bin/python -m pytest
-../.venv/bin/python -m app.experiments.runner
-```
-The runner requires no API key, outputs a winner and saves a public replay under backend/data/replays. It uses deterministic mock decisions, not LLM intelligence. Canonical/private logs are not persisted by default. To launch the health API from root: `bash scripts/run_backend.sh`; visit http://127.0.0.1:8000/health.
-
-## Frontend
-```sh
+npm install --prefix frontend
 cd frontend
-npm install
 npm run dev
 ```
-`npm run dev` starts both the Python backend and Vite; install the backend dependencies above once first. Open the local URL printed by Vite (usually http://127.0.0.1:5173). Start Game opens the table and live round-by-round transcript, with an optional private Mafia view. Procedural agents need no model API key. `npm run build` checks TypeScript and builds the frontend.
 
-To use Gemini-generated dialogue, install the optional client with `.venv/bin/python -m pip install -e './backend[gemini]'`, then export `MODEL_PROVIDER=gemini`, `MODEL_API_KEY` and `MODEL_NAME` in the same terminal before running `cd frontend && npm run dev`. The key stays in your shell environment and is never sent to the frontend. Leave `MODEL_PROVIDER` unset for the offline procedural mode.
+Use the clone URL for your repository if it differs from the example above. Open the local address printed by Vite, usually http://127.0.0.1:5173. The command starts both the backend and frontend; press **Ctrl+C** to stop them. On later runs, start at `cd ai-mafia/frontend` and run `npm run dev`.
 
-## Working together
-Review the proposed contracts together before integration. Use separate feature branches and peer-reviewed PRs. Keep keys in backend/.env (ignored); .env.example documents optional provider fields. No provider is integrated yet. Never commit restricted game logs. See AGENTS.md for operational boundaries.
+## How to play
 
-### One-command local development
+- Explore the characters, optionally choose two Mafia, then start a game. 
+- The backend runs the game and supplies events to the browser, which presents the dialogue, night actions, votes, eliminations, and results. 
+- Mafia and other private night details are only included in the spectator view for the person watching that game.
 
-From `frontend`, run `npm run dev` to start both the backend and frontend. The launcher waits for backend readiness and Ctrl+C stops both servers. It uses the root `.venv` described above; no model API key is needed for procedural games. Restart the command after backend code changes. Use `npm run dev:frontend` only if you are managing the backend separately.
+- By default, the agents use offline, rule-based decisions and composed dialogue; no model key is needed. 
+- Gemini can optionally generate dialogue when configured on the backend with `MODEL_PROVIDER=gemini`, `MODEL_API_KEY`, and `MODEL_NAME`. Keep the key out of frontend code and Git. Even in model mode, the game engine validates actions and controls the official game state.
+
+## Useful commands
+
+From the repository root, run the backend checks with:
+
+```sh
+cd backend
+../.venv/bin/python -m pytest
+```
+
+Build the frontend with:
+
+```sh
+cd frontend
+npm run build
+```
